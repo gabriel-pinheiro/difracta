@@ -6,7 +6,7 @@ import type { OscMessage } from "./osc-codec.ts";
 import { numberFrom } from "./osc-values.ts";
 import type { OscLeaf, OscNode } from "./osc-tree.ts";
 
-export const TEMPO_LEAVES = ["bpm", "tap", "sync", "beat", "count"] as const;
+export const TEMPO_LEAVES = ["bpm", "tap", "resync", "beat", "count"] as const;
 export type TempoLeafName = (typeof TEMPO_LEAVES)[number];
 
 export function tempoLeaves(
@@ -23,7 +23,7 @@ export function tempoLeaves(
       VALUE: [document.installation.tempo.bpm],
     },
     tap: { DESCRIPTION: "Tap", ACCESS: 2, TYPE: "I" },
-    sync: { DESCRIPTION: "Sync", ACCESS: 2, TYPE: "I" },
+    resync: { DESCRIPTION: "Resync", ACCESS: 2, TYPE: "I" },
     beat: { DESCRIPTION: "Beat", ACCESS: 1, TYPE: "T", VALUE: [feedback.beat] },
     count: {
       DESCRIPTION: "Count",

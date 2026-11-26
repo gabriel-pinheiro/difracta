@@ -131,10 +131,10 @@ export class InstallationTempo {
       this.#publishLive();
     });
     const event = session.onEvent(({ address }) => {
-      if (address !== "tempo/tap" && address !== "tempo/sync") return;
+      if (address !== "tempo/tap" && address !== "tempo/resync") return;
       const at = this.now();
-      if (address === "tempo/sync") {
-        clock.sync(at);
+      if (address === "tempo/resync") {
+        clock.resync(at);
       } else {
         const bpm = clock.tap(at);
         session.execute(

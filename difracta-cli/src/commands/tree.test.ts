@@ -63,7 +63,7 @@ describe("oscLeaves", () => {
       },
       { path: "/tempo/bpm", type: "f", description: "BPM", value: 128 },
       { path: "/tempo/tap", type: "I", description: "Tap" },
-      { path: "/tempo/sync", type: "I", description: "Sync" },
+      { path: "/tempo/resync", type: "I", description: "Resync" },
       { path: "/tempo/beat", type: "T", description: "Beat" },
       { path: "/tempo/count", type: "i", description: "Count" },
     ]);
@@ -78,7 +78,7 @@ describe("oscLeaves", () => {
       `${"/repeat/pulse".padEnd(36)} F  Hit · Hit 1/4  false`,
       `${"/tempo/bpm".padEnd(36)} f  BPM  128`,
       `${"/tempo/tap".padEnd(36)} I  Tap`,
-      `${"/tempo/sync".padEnd(36)} I  Sync`,
+      `${"/tempo/resync".padEnd(36)} I  Resync`,
       `${"/tempo/beat".padEnd(36)} T  Beat`,
       `${"/tempo/count".padEnd(36)} i  Count`,
     ]);

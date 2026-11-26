@@ -118,7 +118,7 @@ export function oscLeaves(
       value: document.installation.tempo.bpm,
     },
     { path: "/tempo/tap", type: "I", description: "Tap" },
-    { path: "/tempo/sync", type: "I", description: "Sync" },
+    { path: "/tempo/resync", type: "I", description: "Resync" },
     { path: "/tempo/beat", type: "T", description: "Beat" },
     { path: "/tempo/count", type: "i", description: "Count" },
   ];
@@ -183,7 +183,7 @@ export function registerTree(program: Command, cli: Cli): void {
   program
     .command("osc")
     .description(
-      "List the OSC tree a hub such as Chataigne binds to: one leaf per Controller (float 0–1, RGBA colour or string), per Macro (impulse), and per Repeat (boolean), with their qualified names. The fixed /tempo branch carries BPM, Tap, Sync, Beat and Count.",
+      "List the OSC tree a hub such as Chataigne binds to: one leaf per Controller (float 0–1, RGBA colour or string), per Macro (impulse), and per Repeat (boolean), with their qualified names. The fixed /tempo branch carries BPM, Tap, Resync, Beat and Count.",
     )
     .action(() =>
       cli.withDocument(async (client, summary) => {

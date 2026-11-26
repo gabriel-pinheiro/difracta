@@ -95,7 +95,7 @@ describe("OSC tree", () => {
       ["/macro/hit", "Hit", "I"],
       ["/tempo/bpm", "BPM", "f"],
       ["/tempo/tap", "Tap", "I"],
-      ["/tempo/sync", "Sync", "I"],
+      ["/tempo/resync", "Resync", "I"],
       ["/tempo/beat", "Beat", "T"],
       ["/tempo/count", "Count", "i"],
     ]);

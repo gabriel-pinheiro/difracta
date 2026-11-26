@@ -43,7 +43,7 @@ it("serves Tempo leaves and streams BPM and musical feedback only to leaf listen
           VALUE: [128],
         },
         tap: { TYPE: "I", ACCESS: 2 },
-        sync: { TYPE: "I", ACCESS: 2 },
+        resync: { TYPE: "I", ACCESS: 2 },
         beat: { TYPE: "T", ACCESS: 1, VALUE: [true] },
         count: {
           TYPE: "i",
@@ -98,7 +98,7 @@ it("serves Tempo leaves and streams BPM and musical feedback only to leaf listen
     );
     send("beat", [{ type: "true" }]);
     send("count", [{ type: "int32", value: 4 }]);
-    // Let the Tap reach the server before advancing the Sync arrival time.
+    // Let the Tap reach the server before advancing the Resync arrival time.
     const tapObserved = new Promise<void>((resolve) => {
       const stop = session.onEvent(({ address }) => {
         if (address !== "tempo/tap") return;
@@ -109,16 +109,16 @@ it("serves Tempo leaves and streams BPM and musical feedback only to leaf listen
     send("tap");
     await tapObserved;
     vi.advanceTimersByTime(600);
-    const syncCount = waitForTempo(
+    const resyncCount = waitForTempo(
       "count",
       (arg) => arg?.type === "int32" && arg.value === 1,
     );
-    send("sync");
-    await syncCount;
+    send("resync");
+    await resyncCount;
 
     expect(triggerActors).toEqual([
       ["tempo/tap", "osc"],
-      ["tempo/sync", "osc"],
+      ["tempo/resync", "osc"],
     ]);
     expect(log).toContain("OSC read-only: /tempo/beat");
     expect(packets.slice(0, 5)).toEqual([

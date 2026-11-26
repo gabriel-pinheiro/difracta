@@ -7,9 +7,9 @@ import { formatCommandResult } from "../result.ts";
 
 export function registerTempo(program: Command, cli: Cli): void {
   program
-    .command("tempo [bpm|tap|sync|compensation] [ms]")
+    .command("tempo [bpm|tap|resync|compensation] [ms]")
     .description(
-      "Read Tempo, set BPM, Tap a beat, Sync to beat 1, or set Delay Compensation in milliseconds.",
+      "Read Tempo, set BPM, Tap a beat, Resync to beat 1, or set Delay Compensation in milliseconds.",
     )
     .action((action: string | undefined, ms: string | undefined) =>
       cli.withDocument(async (client, summary) => {
@@ -35,10 +35,10 @@ export function registerTempo(program: Command, cli: Cli): void {
 
         if ((action === "compensation") !== (ms !== undefined))
           throw new Error(
-            "Use tempo <bpm>, tempo tap, tempo sync, or tempo compensation <ms>.",
+            "Use tempo <bpm>, tempo tap, tempo resync, or tempo compensation <ms>.",
           );
         const [command, payload] =
-          action === "tap" || action === "sync"
+          action === "tap" || action === "resync"
             ? (["address.trigger", { address: `tempo/${action}` }] as const)
             : action === "compensation"
               ? ([

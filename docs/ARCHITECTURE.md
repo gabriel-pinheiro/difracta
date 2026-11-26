@@ -1141,7 +1141,7 @@ name is the root node's DESCRIPTION.
 
 The tree has one leaf per Controller at `/controller/<id>`, one per Macro at
 `/macro/<id>`, one boolean switch per Repeat at `/repeat/<id>`, and a fixed
-`/tempo` branch for BPM, Tap, Sync, Beat and Count. These paths carry ids so a
+`/tempo` branch for BPM, Tap, Resync, Beat and Count. These paths carry ids so a
 rename or a move into a Group never breaks a mapping. The name, with its Group
 ("Looks · Tint"), is the leaf's DESCRIPTION. A Number Controller is a float with
 RANGE 0..1 and CLIPMODE both, a Color Controller an RGBA color, a Text
@@ -1149,6 +1149,10 @@ Controller a string, a Macro an impulse. Groups are not nodes. A Layer's
 Parameters are reached through a Controller, so that a value a hub drives is
 marked as driven in every inspector, and through Macros for other hits. A held
 pad can drive a Repeat switch directly.
+
+OSCQuery leaf names under a container must avoid `sync`, `listen` and `enabled`
+in any case. Chataigne’s importer mistakes them for its own per-container
+controls.
 
 An incoming message becomes the command Studio would send, under the actor
 "osc": a Controller message is `address.set` on `controller/<id>/value` (one
@@ -1158,7 +1162,7 @@ Controller; one string for a Text Controller, cut at the longest text it holds,
 never through a character), a Macro message is `address.trigger` on
 `macro/<id>/run` with any or no arguments. A Repeat message sets
 `repeat/<id>/enabled` from a boolean or a number, on from 0.5. A Tempo message
-sets `tempo/bpm` or triggers `tempo/tap` or `tempo/sync`. Bundles apply in
+sets `tempo/bpm` or triggers `tempo/tap` or `tempo/resync`. Bundles apply in
 order, their time tags ignored; wildcard addresses are rejected. Rejections are
 logged once per reason per window with a count of what was suppressed, so a
 misrouted fader does not flood the log.
@@ -1192,11 +1196,11 @@ never saved. The clock keeps running through Scene changes and Blackout.
 
 - **Tap** makes the arrival time a musical beat, with the count of the nearest
   beat on the previous grid.
-- **Sync** makes the arrival time beat 1 of the four-beat bar at the current
+- **Resync** makes the arrival time beat 1 of the four-beat bar at the current
   BPM.
 - Tap calculates BPM from the mean interval across up to the last four taps,
   starting with the second tap. Each interval starts at the previous Tap, even
-  if Sync occurs between taps. A gap over two seconds or an interval more than
+  if Resync occurs between taps. A gap over two seconds or an interval more than
   25% from the series average starts a fresh series and keeps the BPM.
 - A direct BPM write keeps the most recent beat's time and count as the new
   grid's anchor. BPM writes are performance: never undone, but like any change
@@ -1211,36 +1215,36 @@ Compensation. The Runtime calculates compensated fire times for subdivisions and
 multiples of a beat.
 
 OSCQuery exposes read/write `/tempo/bpm`, impulses `/tempo/tap` and
-`/tempo/sync`, and read-only `/tempo/beat` and `/tempo/count`. Count is 1
+`/tempo/resync`, and read-only `/tempo/beat` and `/tempo/count`. Count is 1
 through 4. Beat pulses true for 15% of the beat period. The Runtime schedules
 each beat from its steady grid with a dedicated timer, independent of the Output
 browsers’ frame rates. Subscribe with LISTEN on each leaf to receive its
 updates.
 
 Studio anchors a CSS bar animation on receipt of the Runtime's BPM, time until
-the next beat, and next count. The Runtime sends a fresh sample on Tap, Sync,
+the next beat, and next count. The Runtime sends a fresh sample on Tap, Resync,
 BPM change and once per bar. The status dot flashes brighter on beat 1. Click
 the readout or dot to tap, or open the Installation inspector to set BPM, Tap,
-Sync or adjust Delay Compensation.
+Resync or adjust Delay Compensation.
 
 From a shell, use `difracta tempo` to read BPM, Delay Compensation and the
 current beat count. Use `difracta tempo <bpm>`, `difracta tempo tap`,
-`difracta tempo sync` or `difracta tempo compensation <ms>` to change them.
+`difracta tempo resync` or `difracta tempo compensation <ms>` to change them.
 
 #### Repeats
 
-A Repeat runs one Macro on a Division of the Tempo grid. The grid starts at beat
-index zero on open or Sync, placing 1 bar and 2 bars on downbeats. Off-beat
+A Repeat runs one Macro on a Division of the Tempo grid. The grid origin is beat
+1 at open or the latest Resync, placing 1 bar and 2 bars on downbeats. Off-beat
 moves the grid by half a Division. A Repeat starts off when the Installation
 opens. Turning it on always waits for the next compensated point strictly after
 enable. Use the switch in Studio, `difracta repeat <name> [on|off|toggle]`, or
 the OSC leaf `/repeat/<id>`. The navigator icon flashes on the musical grid.
 
 Each grid point fires at most once per Repeat. After a stall, the Runtime skips
-missed points. Tap, Sync, BPM, Delay Compensation, Division and Off-beat changes
-use the next point of the updated grid without an extra hit. The Runtime arms an
-exact timer per Repeat. The Cue reaches the Outputs over the live socket and is
-drawn on their next display frame.
+missed points. Tap, Resync, BPM, Delay Compensation, Division and Off-beat
+changes use the next point of the updated grid without an extra hit. The Runtime
+arms an exact timer per Repeat. The Cue reaches the Outputs over the live socket
+and is drawn on their next display frame.
 
 Repeats have their own table because each is an independently addressed switch
 with its own timing and order. Studio shows them under the Macro they run. Their
@@ -1251,8 +1255,8 @@ The switch states belong to the running show.
 
 - **Phase is never saved:** a saved phase would be a time on a clock that
   stopped; the next song needs a Tap anyway, and opening on beat 1 is honest.
-- **Tap keeps the bar count, Sync resets it:** re-tapping mid-song must not move
-  beat 1; Sync is the deliberate "this is the one".
+- **Tap keeps the bar count, Resync resets it:** re-tapping mid-song must not
+  move beat 1; Resync is the deliberate "this is the one".
 - **Compensation only for clock events:** a predictable event can fire early; a
   pad press cannot be known before it arrives.
 - **Beat feedback is uncompensated:** it is what the operator compares to the

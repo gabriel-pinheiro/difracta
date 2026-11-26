@@ -594,8 +594,8 @@ when the Installation opens and is never saved. Repeats fire early by Delay
 Compensation on a timer set for the compensated time.
 
 **Division** selects the distance between the grid's points: 1/16, 1/8, 1/4,
-1/2, 1 bar, 2 bars, 1/8T or 1/16T. The grid starts at the clock's beat index
-zero. **Off-beat** moves each point forward by half the Division.
+1/2, 1 bar, 2 bars, 1/8T or 1/16T. The grid origin is beat 1 at open or the
+latest Resync. **Off-beat** moves each point forward by half the Division.
 
 ### Cue
 
@@ -720,10 +720,10 @@ Installation, so a show reopens where it left off.
 The Installation's beat clock: a BPM, a phase that says when beats land, and a
 four-beat bar. BPM is saved with the Installation. Phase lives in the Runtime
 and starts at beat 1 when the Installation opens. **Tap** (`tempo/tap`) means “a
-beat is now” and keeps the nearest beat's place in the bar. **Sync**
-(`tempo/sync`) means “beat 1 of the bar is now” and reanchors the grid at the
-current BPM. The clock runs regardless of the playing Scene or Blackout. See
-[Tempo](ARCHITECTURE.md#tempo).
+beat is now” and keeps the nearest beat's place in the bar. **Resync**
+(`tempo/resync`) means “beat 1 of the bar is now” and reanchors the grid while
+preserving BPM and the tap series. The clock runs regardless of the playing
+Scene or Blackout. See [Tempo](ARCHITECTURE.md#tempo).
 
 ### Delay Compensation
 

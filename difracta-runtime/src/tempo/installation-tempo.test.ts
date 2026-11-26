@@ -13,7 +13,7 @@ import { InstallationTempo } from "./installation-tempo.ts";
 
 afterEach(() => vi.useRealTimers());
 
-it("publishes live Tempo at send time after writes, Tap, Sync and each bar", async () => {
+it("publishes live Tempo at send time after writes, Tap, Resync and each bar", async () => {
   vi.useFakeTimers({
     toFake: ["setTimeout", "clearTimeout", "setImmediate", "performance"],
   });
@@ -107,7 +107,7 @@ it("publishes live Tempo at send time after writes, Tap, Sync and each bar", asy
   });
   vi.advanceTimersByTime(599);
   const revision = session.revision;
-  session.execute("address.trigger", { address: "tempo/sync" }, "studio");
+  session.execute("address.trigger", { address: "tempo/resync" }, "studio");
   expect(session.revision).toBe(revision);
   expect(session.document.installation.tempo.bpm).toBe(120);
   expect(tempo.feedback()).toEqual({ beat: true, count: 1 });

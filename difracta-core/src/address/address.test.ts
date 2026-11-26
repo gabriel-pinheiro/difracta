@@ -130,7 +130,7 @@ describe("addresses", () => {
       "installation/blackout",
       "tempo/bpm",
       "tempo/tap",
-      "tempo/sync",
+      "tempo/resync",
       "surface/s/render-scale",
     ]);
   });
@@ -201,7 +201,7 @@ describe("addresses", () => {
       "installation/blackout",
       "tempo/bpm",
       "tempo/tap",
-      "tempo/sync",
+      "tempo/resync",
       "scene/s/play",
       "layer/g/enabled",
       "layer/f/enabled",
@@ -264,7 +264,12 @@ describe("addresses", () => {
       listAddresses(document, catalog)
         .filter((e) => e.type === "trigger")
         .map((e) => e.address),
-    ).toEqual(["tempo/tap", "tempo/sync", "scene/s/play", "layer/v/cue/flash"]);
+    ).toEqual([
+      "tempo/tap",
+      "tempo/resync",
+      "scene/s/play",
+      "layer/v/cue/flash",
+    ]);
   });
 
   it("checks values against the resolved type", () => {

@@ -19,11 +19,11 @@ export const tempoPatterns: readonly AddressPattern[] = [
     }),
     list: () => [[]],
   },
-  ...(["tap", "sync"] as const).map((key): AddressPattern => ({
+  ...(["tap", "resync"] as const).map((key): AddressPattern => ({
     pattern: ["tempo", key],
     resolve: () => ({
       owner: "Tempo",
-      label: key === "tap" ? "Tap" : "Sync",
+      label: key === "tap" ? "Tap" : "Resync",
       path: ["tempo", key],
       type: "trigger",
     }),

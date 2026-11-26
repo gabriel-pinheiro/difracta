@@ -14,7 +14,7 @@ it("loads older Installations and exposes Tempo through the generic Addresses", 
     listAddresses(document)
       .filter(({ address }) => address.startsWith("tempo/"))
       .map(({ address }) => address),
-  ).toEqual(["tempo/bpm", "tempo/tap", "tempo/sync"]);
+  ).toEqual(["tempo/bpm", "tempo/tap", "tempo/resync"]);
   expect(resolveAddress(document, "tempo/bpm")).toMatchObject({
     type: "number",
     path: ["installation", "tempo", "bpm"],
@@ -39,7 +39,7 @@ it("loads older Installations and exposes Tempo through the generic Addresses", 
       executeCommand(registry, document, "address.set", { ...payload, value })
         .ok,
     ).toBe(false);
-  for (const address of ["tempo/tap", "tempo/sync"])
+  for (const address of ["tempo/tap", "tempo/resync"])
     expect(
       executeCommand(registry, document, "address.trigger", { address }),
     ).toMatchObject({

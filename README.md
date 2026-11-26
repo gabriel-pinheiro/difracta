@@ -193,7 +193,7 @@ finds it and reconnects to it whatever Installation is open.
 The OSC tree has one leaf per Controller at `/controller/<id>` (a float from 0
 to 1, an RGBA colour, or a string), one per Macro at `/macro/<id>` (an impulse),
 one boolean switch per Repeat at `/repeat/<id>`, and a fixed `/tempo` branch for
-BPM, Tap, Sync, Beat and Count. These paths carry ids, so a rename or a move
+BPM, Tap, Resync, Beat and Count. These paths carry ids, so a rename or a move
 into a Group never breaks a mapping. The name is the leaf's description. A Layer
 value a hub drives through a Controller is marked as driven in every inspector.
 A held pad can drive a Repeat switch directly. Controller values, Repeat

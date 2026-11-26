@@ -19,7 +19,7 @@ export interface TempoBeat {
   readonly count: number;
 }
 
-/** Musical grid on a steady clock. Index zero is beat 1 at open or the latest Sync. */
+/** Musical grid on a steady clock. Index zero is beat 1 at open or the latest Resync. */
 export class TempoClock {
   #anchorTime: number;
   #anchorIndex = 0;
@@ -66,7 +66,7 @@ export class TempoClock {
     this.#bpm = bpm;
   }
 
-  sync(at = this.now()): void {
+  resync(at = this.now()): void {
     this.#anchorIndex = 0;
     this.#anchorTime = at;
   }

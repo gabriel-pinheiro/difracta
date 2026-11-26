@@ -134,7 +134,7 @@ it.each([760, 1_260])(
   },
 );
 
-it("uses the new grid after Tap, BPM, Sync, Division and Off-beat changes", async () => {
+it("uses the new grid after Tap, BPM, Resync, Division and Off-beat changes", async () => {
   const stage = await setup("1/4");
   stage.enabled(true);
   stage.advance(500);
@@ -150,7 +150,7 @@ it("uses the new grid after Tap, BPM, Sync, Division and Off-beat changes", asyn
   stage.run("repeat.update", { id: "r", division: "1/8", offbeat: true });
   stage.advance(1_670);
   stage.advance(1_700);
-  stage.run("address.trigger", { address: "tempo/sync" });
+  stage.run("address.trigger", { address: "tempo/resync" });
   stage.advance(1_700);
   stage.advance(1_800);
   expect(stage.fires).toEqual([500, 1_170, 1_570, 1_670, 1_800]);

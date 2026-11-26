@@ -38,22 +38,22 @@ it("keeps the nearest beat's count on Tap", () => {
   expect(clock.nextBeat(1_290).count).toBe(1);
 });
 
-it("makes each Sync beat 1 at the current BPM across different intervals", () => {
+it("makes each Resync beat 1 at the current BPM across different intervals", () => {
   const clock = new TempoClock(120, () => 0);
   for (const at of [650, 1_250, 1_550, 1_550, 4_200]) {
-    clock.sync(at);
+    clock.resync(at);
     expect(clock.bpm).toBe(120);
     expect(clock.beatAt(at)).toEqual({ index: 0, time: at, count: 1 });
     expect(clock.nextBeat(at)).toEqual({ index: 1, time: at + 500, count: 2 });
   }
 });
 
-it("keeps the previous Tap and its interval history through Sync", () => {
+it("keeps the previous Tap and its interval history through Resync", () => {
   const clock = new TempoClock(128, () => 0);
   clock.tap(100);
   expect(clock.tap(600)).toBe(120);
-  clock.sync(750);
-  clock.sync(900);
+  clock.resync(750);
+  clock.resync(900);
   expect(clock.bpm).toBe(120);
   expect(clock.tap(1_150)).toBeCloseTo(60_000 / 525);
 });
