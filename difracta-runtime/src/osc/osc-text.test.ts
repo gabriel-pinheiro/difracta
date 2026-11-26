@@ -67,7 +67,11 @@ describe("a Text Controller in the OSC tree", () => {
       address: "controller/words/value",
       value: "Olá\nmundo",
     });
-    expect(leavesOf(session.document).map((leaf) => leaf.node)).toEqual([
+    expect(
+      leavesOf(session.document)
+        .filter((leaf) => leaf.target.kind === "controller")
+        .map((leaf) => leaf.node),
+    ).toEqual([
       {
         FULL_PATH: "/controller/words",
         DESCRIPTION: "Titles · Words",

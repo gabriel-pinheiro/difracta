@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { resolveAddress } from "../address/address.ts";
 import { writeAddress } from "../address/write.ts";
-import { defineCommand } from "../command/command.ts";
+import { defineCommand, rejected } from "../command/command.ts";
 import { outcomeOf } from "./address.set.ts";
 
 /**
@@ -23,6 +23,9 @@ export const addressEdit = defineCommand({
     `Change ${resolveAddress(document, address, catalog)?.label ?? address}`,
   coalesceKey: ({ address }) => `address.edit:${address}`,
   apply({ document, catalog, payload }) {
+    const resolved = resolveAddress(document, payload.address, catalog);
+    if (resolved?.performanceOnly)
+      return rejected(`${resolved.label} is written through address.set.`);
     return outcomeOf(
       writeAddress(document, catalog, payload.address, payload.value),
     );

@@ -11,7 +11,8 @@ terms in code, UI text, docs, and conversation.
 One complete projection setup and its configuration.
 
 An Installation owns Outputs, Output Masks, Slices, Surfaces, Surface Mappings,
-Regions, Masks, Paths, Media, Scenes, Controllers, Parameter Links, and Macros.
+Regions, Masks, Paths, Media, Scenes, Controllers, Parameter Links, Macros, and
+Tempo.
 
 ### Projector
 
@@ -700,6 +701,27 @@ edit a different Scene without changing the Active Scene. Playing a Scene makes
 it active with an immediate cut. The first Scene created becomes active; the
 Active Scene cannot be removed until another is played. It is saved with the
 Installation, so a show reopens where it left off.
+
+### Tempo
+
+The Installation's beat clock: a BPM, a phase that says when beats land, and a
+four-beat bar. BPM is saved with the Installation. Phase lives in the Runtime
+and starts at beat 1 when the Installation opens. **Tap** (`tempo/tap`) means “a
+beat is now” and keeps the nearest beat's place in the bar. **Sync**
+(`tempo/sync`) means “beat 1 of the bar is now” and reanchors the grid at the
+current BPM. The clock runs regardless of the playing Scene or Blackout. See
+[Tempo](ARCHITECTURE.md#tempo).
+
+### Delay Compensation
+
+Signed milliseconds by which the Runtime fires clock-driven events early so they
+land on the musical beat in the room. Set it to how late the room sees the
+projection. A negative value fires events late. It is saved with the
+Installation and applies only to events scheduled by Tempo. Delay Compensation
+schedules predictable events against the musical grid.
+
+**Elsewhere:** no direct counterpart in the QLC+ or grandMA3 output delay
+terminology.
 
 ### Blackout
 

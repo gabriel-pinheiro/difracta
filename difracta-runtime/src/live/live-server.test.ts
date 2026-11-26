@@ -264,6 +264,7 @@ describe("live protocol", () => {
       displayHosts: {},
       packs: {},
       shares: {},
+      tempo: null,
     });
 
     // Removing the Output drops its sessions; closing the page drops the rest.

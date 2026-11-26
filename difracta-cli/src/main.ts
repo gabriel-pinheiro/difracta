@@ -12,6 +12,7 @@ import { registerRun } from "./commands/run.ts";
 import { registerRuntimes } from "./commands/runtimes.ts";
 import { registerShare } from "./commands/share.ts";
 import { registerStatus } from "./commands/status.ts";
+import { registerTempo } from "./commands/tempo.ts";
 import { registerTree } from "./commands/tree.ts";
 import { DEFAULT_URL } from "./connection.ts";
 import { SHELL_GUIDE } from "./help.ts";
@@ -54,6 +55,7 @@ registerDisplays(program, cli);
 registerPacks(program, cli);
 registerMedia(program, cli);
 registerShare(program, cli);
+registerTempo(program, cli);
 
 try {
   await program.parseAsync();

@@ -1,0 +1,28 @@
+.tempo-beat {
+  opacity: 0.6;
+  animation: tempo-bar 0ms steps(1, jump-end) infinite;
+}
+
+@keyframes tempo-bar {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  3.75%,
+  28.75%,
+  53.75%,
+  78.75% {
+    opacity: 0.15;
+  }
+  25%,
+  50%,
+  75% {
+    opacity: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tempo-beat {
+    animation-name: none;
+  }
+}

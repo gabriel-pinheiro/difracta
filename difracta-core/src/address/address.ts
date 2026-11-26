@@ -21,6 +21,7 @@ import { parseMediaReference } from "../packs/reference.ts";
 import { orderedEntries } from "../document/order.ts";
 import { flattenTree } from "../document/tree.ts";
 import type { PatchPath } from "../document/patch.ts";
+import { tempoPatterns } from "./tempo-addresses.ts";
 
 /**
  * An Address names one controllable property or trigger in a Document, such
@@ -68,6 +69,8 @@ export interface ResolvedAddress {
   readonly accepts?: MediaType;
   /** Whether a text Address takes line breaks. */
   readonly multiline?: boolean;
+  /** A value written only through performance, without authoring or Links. */
+  readonly performanceOnly?: boolean;
 }
 
 /** What resolving needs from a Document: the tables that own Addresses. */
@@ -89,7 +92,7 @@ export function addressSource(partial: Partial<AddressSource>): AddressSource {
   };
 }
 
-interface AddressPattern {
+export interface AddressPattern {
   /** Segments; `*` captures one entity id (never a name: names resolve to ids in the CLI). */
   readonly pattern: readonly string[];
   resolve(
@@ -173,6 +176,7 @@ const patterns: readonly AddressPattern[] = [
     }),
     list: () => [[]],
   },
+  ...tempoPatterns,
   {
     pattern: ["scene", "*", "play"],
     resolve: (document, _catalog, [id = ""]) => {
@@ -475,7 +479,7 @@ export function linkable(
   resolved: ResolvedAddress,
   kind: "number" | "color" | "text",
 ): boolean {
-  if (resolved.path[0] !== "layers") return false;
+  if (resolved.performanceOnly || resolved.path[0] !== "layers") return false;
   if (kind === "text") return resolved.type === "text";
   return kind === "number"
     ? resolved.type === "number" || resolved.type === "boolean"

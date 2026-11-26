@@ -191,11 +191,13 @@ port, 9000 by default, and announces itself with Zeroconf as `_oscjson._tcp` and
 finds it and reconnects to it whatever Installation is open.
 
 The OSC tree has one leaf per Controller at `/controller/<id>` (a float from 0
-to 1, or an RGBA colour) and one per Macro at `/macro/<id>` (an impulse). Paths
-carry ids, so a rename or a move into a Group never breaks a mapping; the name
-is the leaf's description. Everything else in the Installation is reached
-through Controllers and Macros, so a value a hub drives is marked as driven in
-every inspector.
+to 1, an RGBA colour, or a string), one per Macro at `/macro/<id>` (an impulse),
+and a fixed `/tempo` branch for BPM, Tap, Sync, Beat and Count. Controller and
+Macro paths carry ids, so a rename or a move into a Group never breaks a
+mapping. The name is the leaf's description. A Layer value a hub drives through
+a Controller is marked as driven in every inspector. Controller values, Tempo
+BPM and musical beat feedback stream to clients that ask to LISTEN. See
+[Tempo](docs/ARCHITECTURE.md#tempo).
 
 ## Working from a shell
 

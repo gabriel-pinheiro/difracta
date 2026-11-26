@@ -51,6 +51,7 @@ export class DocumentView {
   readonly liveState: Signal<LiveState>;
   readonly revision: Signal<number>;
   readonly reading = new Signal<SnapshotReading>(READ_IN_FULL);
+  #tempoReceivedAt = 0;
   #skipped: ReadonlySet<string> = new Set();
   #liveSkipped: ReadonlySet<string> = new Set();
   readonly #pathListeners = new Map<string, Set<() => void>>();
@@ -65,6 +66,11 @@ export class DocumentView {
     this.document = new Signal<Document | undefined>(undefined);
     this.liveState = new Signal<LiveState>(EMPTY_LIVE_STATE);
     this.revision = new Signal(0);
+  }
+
+  /** Local steady time when the current Tempo sample arrived. */
+  get tempoReceivedAt(): number {
+    return this.#tempoReceivedAt;
   }
 
   get(): Document | undefined {
@@ -131,6 +137,7 @@ export class DocumentView {
     this.#skipped = left.skipped ?? new Set();
     this.#liveSkipped = left.liveSkipped ?? new Set();
     this.reading.set(left.reading ?? READ_IN_FULL);
+    this.#tempoReceivedAt = performance.now();
     this.document.set(document);
     this.liveState.set(live);
     this.revision.set(revision);
@@ -163,6 +170,8 @@ export class DocumentView {
   /** Live patches are relative to the live root and carry no revision. */
   applyLive(patches: readonly Patch[]): void {
     const kept = this.#keep(patches, this.#liveSkipped);
+    if (kept.some((patch) => patch.path[0] === "tempo"))
+      this.#tempoReceivedAt = performance.now();
     this.liveState.set(applyPatches(this.liveState.get(), kept));
     this.#notify(kept.map((patch) => [LIVE_ROOT, ...patch.path]));
   }

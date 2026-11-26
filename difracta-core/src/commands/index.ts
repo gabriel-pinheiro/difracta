@@ -38,6 +38,7 @@ import { macroRemove } from "./macro.remove.ts";
 import { macroRename } from "./macro.rename.ts";
 import { macroUngroup } from "./macro.ungroup.ts";
 import { installationRename } from "./installation.rename.ts";
+import { installationTempoCompensation } from "./installation.tempo.compensation.ts";
 import { maskCreate } from "./mask.create.ts";
 import { mediaReplace } from "./media.replace.ts";
 import {
@@ -105,6 +106,7 @@ import { surfaceSize } from "./surface.size.ts";
 /** Every built-in command. Add one import line per new command file. */
 export const builtInCommands: readonly CommandDefinition<never>[] = [
   installationRename,
+  installationTempoCompensation,
   outputCreate,
   outputRename,
   outputUpdate,

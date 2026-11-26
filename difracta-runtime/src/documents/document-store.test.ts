@@ -235,6 +235,7 @@ describe("DocumentStore", () => {
       id: documentId,
       name: "Living",
       activeScene: null,
+      tempo: { bpm: 128, compensationMs: 0 },
     });
     expect(await listAutosaves(filePath)).toEqual([]);
     expect(
@@ -332,7 +333,12 @@ describe("DocumentStore", () => {
     expect(parseDocumentFile("nope").ok).toBe(false);
     const round = parseDocumentFile(
       serializeDocument({
-        installation: { id: "i" as never, name: "N", activeScene: null },
+        installation: {
+          id: "i" as never,
+          name: "N",
+          activeScene: null,
+          tempo: { bpm: 128, compensationMs: 0 },
+        },
         outputs: {},
         surfaces: {},
         regions: {},
@@ -372,6 +378,10 @@ describe("DocumentStore", () => {
     if (!parsed.ok) throw new Error(parsed.error);
     expect(parsed.document.outputs.out_a?.displaySize).toBeNull();
     expect(parsed.document.slices).toEqual({});
+    expect(parsed.document.installation.tempo).toEqual({
+      bpm: 128,
+      compensationMs: 0,
+    });
     const again = parseDocumentFile(serializeDocument(parsed.document));
     expect(again.ok && again.document).toEqual(parsed.document);
   });

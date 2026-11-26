@@ -5,6 +5,7 @@ export * from "./catalog/parameters.ts";
 export * from "./document/calibration.ts";
 export * from "./document/controllers.ts";
 export * from "./document/document.ts";
+export * from "./document/tempo.ts";
 export * from "./document/geometry.ts";
 export * from "./document/layers.ts";
 export * from "./document/macros.ts";

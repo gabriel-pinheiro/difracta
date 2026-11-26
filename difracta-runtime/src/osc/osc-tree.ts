@@ -7,14 +7,16 @@ import {
 } from "@difracta/core";
 
 import type { OscArgument } from "./osc-codec.ts";
+import { TEMPO_LEAVES, tempoLeaves, type TempoLeafName } from "./tempo-osc.ts";
 
 /**
- * The OSCQuery tree: what Chataigne browses and maps. Two branches, one
+ * The OSCQuery tree: what Chataigne browses and maps. It has one
  * leaf per Controller and per Macro, each named by its id so a rename or a
  * move into a Group never breaks a mapping; the name, with its Group, is
  * the node's DESCRIPTION. A Number Controller is a float with its range, a
  * Color Controller an RGBA color, a Text Controller a string, a Macro an
  * impulse. Groups are not nodes.
+ * The fixed Tempo branch carries its controls and musical feedback.
  */
 export interface OscNode {
   readonly FULL_PATH: string;
@@ -41,7 +43,8 @@ export const OSC_ATTRIBUTES = new Set([
 
 export type OscTarget =
   | { readonly kind: "controller"; readonly id: string }
-  | { readonly kind: "macro"; readonly id: string };
+  | { readonly kind: "macro"; readonly id: string }
+  | { readonly kind: "tempo"; readonly id: TempoLeafName };
 
 export function oscPathOf(target: OscTarget): string {
   return `/${target.kind}/${target.id}`;
@@ -49,6 +52,8 @@ export function oscPathOf(target: OscTarget): string {
 
 /** The entity an incoming address names; undefined for anything else, patterns included. */
 export function targetOf(address: string): OscTarget | undefined {
+  const tempo = TEMPO_LEAVES.find((id) => address === `/tempo/${id}`);
+  if (tempo !== undefined) return { kind: "tempo", id: tempo };
   const match = /^\/(controller|macro)\/([A-Za-z0-9_.-]+)$/.exec(address);
   if (match === null) return undefined;
   const [, kind = "", id = ""] = match;
@@ -159,18 +164,20 @@ export function leavesOf(document: Document | undefined): readonly OscLeaf[] {
       },
     });
   }
-  return leaves;
+  return [...leaves, ...tempoLeaves(document)];
 }
 
 export function buildTree(
   document: Document | undefined,
   leaves: readonly OscLeaf[] = leavesOf(document),
 ): OscNode {
-  const controllers: Record<string, OscNode> = {};
-  const macros: Record<string, OscNode> = {};
+  const branches: Record<OscTarget["kind"], Record<string, OscNode>> = {
+    controller: {},
+    macro: {},
+    tempo: {},
+  };
   for (const leaf of leaves)
-    (leaf.target.kind === "controller" ? controllers : macros)[leaf.target.id] =
-      leaf.node;
+    branches[leaf.target.kind][leaf.target.id] = leaf.node;
   return {
     FULL_PATH: "/",
     DESCRIPTION: document?.installation.name ?? "No Installation open",
@@ -180,13 +187,19 @@ export function buildTree(
         FULL_PATH: "/controller",
         DESCRIPTION: "Controllers",
         ACCESS: 0,
-        CONTENTS: controllers,
+        CONTENTS: branches.controller,
       },
       macro: {
         FULL_PATH: "/macro",
         DESCRIPTION: "Macros",
         ACCESS: 0,
-        CONTENTS: macros,
+        CONTENTS: branches.macro,
+      },
+      tempo: {
+        FULL_PATH: "/tempo",
+        DESCRIPTION: "Tempo",
+        ACCESS: 0,
+        CONTENTS: branches.tempo,
       },
     },
   };

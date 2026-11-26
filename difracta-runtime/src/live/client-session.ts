@@ -6,6 +6,7 @@ import {
   type LiveRequest,
   type LiveSection,
   type ServerMessage,
+  type TempoLive,
 } from "@difracta/protocol";
 import type { WebSocket } from "ws";
 
@@ -35,6 +36,8 @@ export class ClientSession {
   readonly #socket: WebSocket;
   /** The id live patches go out under: the document the server listens to. */
   readonly #attachedId: () => string | undefined;
+  readonly #sampleTempo: () => TempoLive | null;
+  #pendingTempo = false;
   #pendingDeltas: DocumentDelta[] = [];
   #pendingLive: Patch[] = [];
   #pendingEvents: DocumentEvent[] = [];
@@ -44,10 +47,12 @@ export class ClientSession {
     socket: WebSocket,
     documents: DocumentsMode,
     attachedId: () => string | undefined,
+    sampleTempo: () => TempoLive | null,
   ) {
     this.#socket = socket;
     this.documents = documents;
     this.#attachedId = attachedId;
+    this.#sampleTempo = sampleTempo;
   }
 
   get identified(): boolean {
@@ -82,6 +87,12 @@ export class ClientSession {
     this.#scheduleFlush();
   }
 
+  /** Tempo offsets are measured at send time. */
+  queueTempo(): void {
+    this.#pendingTempo = true;
+    this.#scheduleFlush();
+  }
+
   queueEvent(event: DocumentEvent): void {
     this.#pendingEvents.push(event);
     this.#scheduleFlush();
@@ -93,6 +104,7 @@ export class ClientSession {
       (delta) => delta.documentId !== documentId,
     );
     this.#pendingLive = [];
+    this.#pendingTempo = false;
   }
 
   /** Sends what is queued now rather than at the end of the turn. */
@@ -135,6 +147,14 @@ export class ClientSession {
     const live = this.#pendingLive;
     this.#pendingLive = [];
     const attachedId = this.#attachedId();
+    if (
+      this.#pendingTempo &&
+      attachedId !== undefined &&
+      liveSectionWanted(this.subscriptions.get(attachedId)?.live, "tempo")
+    ) {
+      live.push({ op: "set", path: ["tempo"], value: this.#sampleTempo() });
+    }
+    this.#pendingTempo = false;
     if (live.length > 0 && attachedId !== undefined) {
       this.send({
         type: "live",

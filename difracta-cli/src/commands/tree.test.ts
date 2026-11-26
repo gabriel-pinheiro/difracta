@@ -33,7 +33,7 @@ function stage(): Document {
 }
 
 describe("oscLeaves", () => {
-  it("lists a leaf per Controller with its OSC type, then per Macro; Groups are none", () => {
+  it("lists a leaf per Controller with its OSC type, then per Macro; then the Tempo leaves", () => {
     expect(oscLeaves(stage())).toEqual([
       {
         path: "/controller/energy",
@@ -54,6 +54,11 @@ describe("oscLeaves", () => {
         value: "Boa noite\nLisboa",
       },
       { path: "/macro/hit", type: "I", description: "Hit" },
+      { path: "/tempo/bpm", type: "f", description: "BPM", value: 128 },
+      { path: "/tempo/tap", type: "I", description: "Tap" },
+      { path: "/tempo/sync", type: "I", description: "Sync" },
+      { path: "/tempo/beat", type: "T", description: "Beat" },
+      { path: "/tempo/count", type: "i", description: "Count" },
     ]);
   });
 
@@ -63,6 +68,11 @@ describe("oscLeaves", () => {
       `${"/controller/tint".padEnd(36)} r  Looks · Tint  [1,1,1,1]`,
       `${"/controller/words".padEnd(36)} s  Words  "Boa noite\\nLisboa"`,
       `${"/macro/hit".padEnd(36)} I  Hit`,
+      `${"/tempo/bpm".padEnd(36)} f  BPM  128`,
+      `${"/tempo/tap".padEnd(36)} I  Tap`,
+      `${"/tempo/sync".padEnd(36)} I  Sync`,
+      `${"/tempo/beat".padEnd(36)} T  Beat`,
+      `${"/tempo/count".padEnd(36)} i  Count`,
     ]);
   });
 });

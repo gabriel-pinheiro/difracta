@@ -31,16 +31,16 @@ const OSC_TYPES = {
 
 export interface OscLeafRow {
   readonly path: string;
-  /** The OSC type tag: f, r or s for a Controller, I for a Macro. */
+  /** The OSC type tag: f, r or s for a Controller, I for a Macro; the Tempo leaves carry their own tags. */
   readonly type: string;
   readonly description: string;
-  /** A Controller's value; a Macro has none. */
+  /** A Controller's value or the current BPM. */
   readonly value?: number | Color | string;
 }
 
-/** The leaves of the OSC tree as the runtime serves them: Controllers, then Macros, in navigator order. */
+/** The leaves of the OSC tree as the runtime serves them: Controllers and Macros in navigator order, then Tempo. */
 export function oscLeaves(
-  document: Pick<Document, "controllers" | "macros">,
+  document: Pick<Document, "controllers" | "macros" | "installation">,
 ): readonly OscLeafRow[] {
   return [
     ...flattenTree(document.controllers).flatMap((controller) =>
@@ -66,6 +66,16 @@ export function oscLeaves(
             },
           ],
     ),
+    {
+      path: "/tempo/bpm",
+      type: "f",
+      description: "BPM",
+      value: document.installation.tempo.bpm,
+    },
+    { path: "/tempo/tap", type: "I", description: "Tap" },
+    { path: "/tempo/sync", type: "I", description: "Sync" },
+    { path: "/tempo/beat", type: "T", description: "Beat" },
+    { path: "/tempo/count", type: "i", description: "Count" },
   ];
 }
 
@@ -128,7 +138,7 @@ export function registerTree(program: Command, cli: Cli): void {
   program
     .command("osc")
     .description(
-      "List the OSC tree a hub such as Chataigne binds to: one leaf per Controller (float 0–1, RGBA colour or string) and per Macro (impulse), each described as Group · Name.",
+      "List the OSC tree a hub such as Chataigne binds to: one leaf per Controller (float 0–1, RGBA colour or string) and per Macro (impulse), each described as Group · Name. The fixed /tempo branch carries BPM, Tap, Sync, Beat and Count.",
     )
     .action(() =>
       cli.withDocument(async (client, summary) => {

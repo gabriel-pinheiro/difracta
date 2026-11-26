@@ -21,6 +21,7 @@ import {
 import { ColorSchema, ParameterValuesSchema } from "../catalog/parameters.ts";
 import { CornerNameSchema, PointSchema, QuadSchema } from "./geometry.ts";
 import { DEFAULT_ORDER_KEY } from "./order.ts";
+import { DEFAULT_TEMPO, TempoSchema } from "./tempo.ts";
 import { settings } from "../settings.ts";
 
 /**
@@ -55,6 +56,7 @@ export const InstallationSchema = z
     name: EntityName,
     /** The Scene the Outputs render; saved, so a show reopens where it left off. */
     activeScene: z.string().min(1).nullable().default(null),
+    tempo: TempoSchema.default(DEFAULT_TEMPO),
   })
   .strict();
 export type Installation = Entity<typeof InstallationSchema, InstallationId>;
@@ -805,7 +807,12 @@ export const defaultOperational: Operational = {
 
 export function emptyDocument(name: string): Document {
   return {
-    installation: { id: generateId("installation"), name, activeScene: null },
+    installation: {
+      id: generateId("installation"),
+      name,
+      activeScene: null,
+      tempo: DEFAULT_TEMPO,
+    },
     outputs: {},
     surfaces: {},
     regions: {},

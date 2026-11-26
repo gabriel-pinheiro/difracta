@@ -16,7 +16,7 @@ Working from a shell
 
   Read       health, outputs, scenes, scene <Scene>, controllers, macros,
              osc, get [path|Address], addresses, catalog [id], commands,
-             describe <command> (its payload fields; --json for the schema).
+             describe <command> (its payload fields; --json for the schema), tempo.
 
   Write      run <command> [json]  any command; "created" names what it made.
              edit <Address> <value>  authoring change, undoable.
@@ -143,10 +143,17 @@ Working from a shell
              puts a Surface on a Slice, "frame" on the whole Projection
              Frame, null back on its own corners.
 
+  Tempo      tempo  reads BPM, Delay Compensation and beat count.
+             tempo <bpm>  sets the rate (20–300), saved on the next save.
+             tempo tap  marks a beat; tempo sync marks beat 1.
+             tempo compensation <ms>  sets Delay Compensation (−1000..1000).
+             Positive fires tempo events early, negative fires them late.
+
   Addresses  layer/<id|name>/enabled | opacity | blend (Visual Layers)
              layer/<id|name>/mix (Filter Layers)
              layer/<id|name>/param/<key>      layer/<id|name>/cue/<key>
              controller/<id|name>/value       macro/<id|name>/run
+             tempo/bpm                        tempo/tap   tempo/sync
              scene/<id|name>/play             surface/<id|name>/render-scale
              installation/blackout            ("addresses" lists them all)
              A Controller is of kind number (0 to 1), color or text.

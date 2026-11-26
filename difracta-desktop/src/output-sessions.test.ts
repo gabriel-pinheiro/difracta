@@ -33,6 +33,7 @@ function live(...sessions: OutputSessionLive[]): LiveState {
     displayHosts: {},
     packs: {},
     shares: {},
+    tempo: null,
   };
 }
 

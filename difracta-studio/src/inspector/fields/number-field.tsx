@@ -6,9 +6,11 @@ import { Label } from "@/components/ui/label";
 interface NumberFieldProps {
   readonly label: string;
   readonly value: number;
-  /** Decimals shown while idle; typed values keep their own precision. */
-  readonly decimals?: number;
-  readonly step?: number;
+  /** Decimals shown while idle, or null for the value's full precision. */
+  readonly decimals?: number | null;
+  readonly min?: number;
+  readonly max?: number;
+  readonly step?: number | "any";
   /** Shown after the input, such as "%". */
   readonly unit?: string;
   readonly onCommit: (value: number) => void;
@@ -23,11 +25,15 @@ export function NumberField({
   label,
   value,
   decimals = 2,
+  min,
+  max,
   step,
   unit,
   onCommit,
 }: NumberFieldProps) {
-  const shown = value.toFixed(decimals);
+  const format = (number: number) =>
+    decimals === null ? String(number) : number.toFixed(decimals);
+  const shown = format(value);
   const [text, setText] = useState(shown);
   const [editing, setEditing] = useState(false);
   const [seenValue, setSeenValue] = useState(shown);
@@ -41,9 +47,14 @@ export function NumberField({
     setEditing(false);
     const parsed = cancelled.current ? Number.NaN : Number(text.trim());
     cancelled.current = false;
-    if (Number.isFinite(parsed) && parsed.toFixed(decimals) !== shown)
-      onCommit(parsed);
-    else setText(shown);
+    const bounded = Math.min(
+      max ?? Infinity,
+      Math.max(min ?? -Infinity, parsed),
+    );
+    if (Number.isFinite(parsed) && format(bounded) !== shown) {
+      if (bounded !== parsed) setText(format(bounded));
+      onCommit(bounded);
+    } else setText(shown);
   }
 
   return (
@@ -54,6 +65,8 @@ export function NumberField({
           type="number"
           inputMode="decimal"
           step={step}
+          min={min}
+          max={max}
           className="tabular-nums"
           value={text}
           onFocus={() => setEditing(true)}

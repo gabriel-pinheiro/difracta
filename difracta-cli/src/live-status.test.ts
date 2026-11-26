@@ -49,6 +49,7 @@ const live: LiveState = {
   displayHosts: {},
   packs: {},
   shares: {},
+  tempo: null,
   outputs: {
     out_tv: {
       sessions: {
@@ -122,6 +123,7 @@ describe("liveStatus", () => {
       displayHosts: {},
       packs: {},
       shares: {},
+      tempo: null,
       outputs: {
         out_tv: {
           sessions: {

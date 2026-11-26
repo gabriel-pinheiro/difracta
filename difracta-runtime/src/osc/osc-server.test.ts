@@ -81,7 +81,7 @@ const get = async (path: string): Promise<unknown> =>
   (await fetch(`http://127.0.0.1:${String(port)}${path}`)).json();
 
 describe("OSC tree", () => {
-  it("has one leaf per Controller and Macro, named with its Group, and parses addresses", () => {
+  it("has one leaf per Controller and Macro and the fixed Tempo leaves, and parses addresses", () => {
     const document = store.currentSession()?.document;
     expect(
       leavesOf(document).map((leaf) => [
@@ -93,6 +93,11 @@ describe("OSC tree", () => {
       ["/controller/tint", "Looks · Tint", "r"],
       ["/controller/energy", "Energy", "f"],
       ["/macro/hit", "Hit", "I"],
+      ["/tempo/bpm", "BPM", "f"],
+      ["/tempo/tap", "Tap", "I"],
+      ["/tempo/sync", "Sync", "I"],
+      ["/tempo/beat", "Beat", "T"],
+      ["/tempo/count", "Count", "i"],
     ]);
     const tree = buildTree(document);
     expect(tree.CONTENTS?.controller?.CONTENTS?.energy).toMatchObject({

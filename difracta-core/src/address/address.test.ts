@@ -128,6 +128,9 @@ describe("addresses", () => {
     ).toEqual(["surface/s/render-scale"]);
     expect(listAddresses(document).map((a) => a.address)).toEqual([
       "installation/blackout",
+      "tempo/bpm",
+      "tempo/tap",
+      "tempo/sync",
       "surface/s/render-scale",
     ]);
   });
@@ -196,6 +199,9 @@ describe("addresses", () => {
       listAddresses(stage(), catalog).map((entry) => entry.address),
     ).toEqual([
       "installation/blackout",
+      "tempo/bpm",
+      "tempo/tap",
+      "tempo/sync",
       "scene/s/play",
       "layer/g/enabled",
       "layer/f/enabled",
@@ -258,7 +264,7 @@ describe("addresses", () => {
       listAddresses(document, catalog)
         .filter((e) => e.type === "trigger")
         .map((e) => e.address),
-    ).toEqual(["scene/s/play", "layer/v/cue/flash"]);
+    ).toEqual(["tempo/tap", "tempo/sync", "scene/s/play", "layer/v/cue/flash"]);
   });
 
   it("checks values against the resolved type", () => {

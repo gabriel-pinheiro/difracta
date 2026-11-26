@@ -27,6 +27,7 @@ import { PackStore } from "./packs/pack-store.ts";
 import { packsCacheDir, registryFile } from "./packs/platform-dirs.ts";
 import { PackRegistry } from "./packs/registry.ts";
 import { locateTools } from "./packs/tools.ts";
+import { InstallationTempo } from "./tempo/installation-tempo.ts";
 
 export const RUNTIME_VERSION = "0.4.0";
 
@@ -71,10 +72,17 @@ export async function buildRuntime(
     autosaveIntervalMs: config.autosaveIntervalMs,
     log,
   });
+  const tempo = new InstallationTempo(store);
   const osc =
     config.oscPort === undefined
       ? undefined
-      : new OscServer({ store, port: config.oscPort, host: config.host, log });
+      : new OscServer({
+          store,
+          tempo,
+          port: config.oscPort,
+          host: config.host,
+          log,
+        });
   // The Registry and the cache fall back to the user's folders; the Bundled
   // Pack is read from the fetched bundle, or where Desktop's build put it.
   const registry = new PackRegistry(
@@ -102,6 +110,7 @@ export async function buildRuntime(
     packs,
     log,
     osc,
+    tempo,
   });
   let advertisement: RuntimeAdvertisement | undefined;
 
@@ -202,6 +211,7 @@ export async function buildRuntime(
     },
     async close() {
       live.close();
+      tempo.close();
       packs.close();
       await osc?.close();
       await advertisement?.close();

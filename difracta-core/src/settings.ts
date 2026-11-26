@@ -5,6 +5,18 @@
  * values at startup (see `difracta-runtime/src/config.ts`).
  */
 export const settings = {
+  tempo: {
+    defaultBpm: 128,
+    minBpm: 20,
+    maxBpm: 300,
+    minCompensationMs: -1_000,
+    maxCompensationMs: 1_000,
+    tapsPerSeries: 4,
+    tapTimeoutMs: 2_000,
+    tapIntervalTolerance: 0.25,
+    beatsPerBar: 4,
+    beatPulseFraction: 0.15,
+  },
   runtime: {
     host: "0.0.0.0",
     port: 4800,

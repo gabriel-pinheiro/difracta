@@ -11,7 +11,7 @@ import { ShareLiveSchema } from "./screen-shares.ts";
  * written to the file, never in undo history, and never versioned by the
  * document revision. Today it holds the OSC door, the Output Sessions, the
  * connected Display Hosts, the Packs the runtime has loaded with their
- * entries, and who shares into each Screen Share.
+ * entries, who shares into each Screen Share, and the Installation Tempo phase.
  */
 const Count = z
   .object({
@@ -127,6 +127,17 @@ export const OscLiveSchema = z
   .strict();
 export type OscLive = z.infer<typeof OscLiveSchema>;
 
+/** A Tempo phase sample: the next beat's offset from this message, on the musical grid. */
+export const TempoLiveSchema = z
+  .object({
+    bpm: z.number().min(settings.tempo.minBpm).max(settings.tempo.maxBpm),
+    nextBeatInMs: z.number().nonnegative(),
+    nextBeatIndex: z.number().int(),
+    nextCount: z.number().int().min(1).max(settings.tempo.beatsPerBar),
+  })
+  .strict();
+export type TempoLive = z.infer<typeof TempoLiveSchema>;
+
 /**
  * The sections of the live state. A subscriber asks for all of them
  * (`live: true`) or names the ones it reads: an Output page asks for
@@ -138,6 +149,7 @@ export const LIVE_SECTIONS = [
   "displayHosts",
   "packs",
   "shares",
+  "tempo",
 ] as const;
 export const LiveSectionSchema = z.enum(LIVE_SECTIONS);
 export type LiveSection = z.infer<typeof LiveSectionSchema>;
@@ -173,6 +185,7 @@ export const LiveStateSchema = z
     packs: z.record(z.string(), PackLiveSchema),
     /** Each Screen Share of the open document by id: who shares into it. */
     shares: z.record(z.string(), ShareLiveSchema),
+    tempo: TempoLiveSchema.nullable().default(null),
   })
   .strict();
 export type LiveState = z.infer<typeof LiveStateSchema>;
@@ -183,6 +196,7 @@ export const EMPTY_LIVE_STATE: LiveState = {
   displayHosts: {},
   packs: {},
   shares: {},
+  tempo: null,
 };
 
 /** `state` with only the sections `request` asks for; the rest as empty as `EMPTY_LIVE_STATE` has them. */

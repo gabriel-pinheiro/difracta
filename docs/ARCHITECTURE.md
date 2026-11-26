@@ -61,7 +61,7 @@ A Document is one Installation as entity tables keyed by id plus a small
 
 ```text
 Document
-├── installation { id, name, activeScene }
+├── installation { id, name, activeScene, tempo: { bpm, compensationMs } }
 ├── outputs { [id]: Output }
 ├── surfaces { [id]: Surface }        mappings per Output, each enabled or not
 ├── regions { [id]: Region }          surfaceId, bounds (topLeft, bottomRight)
@@ -799,16 +799,19 @@ they could not notice, so the runtime sends each of them a new `snapshot`.
   sends `live` messages afterwards: patches relative to the live root, with no
   revision. Live state is what is happening right now around the document, today
   the OSC door, the Output Sessions, the connected Display Hosts, the Packs the
-  runtime has loaded and who shares into each Screen Share; it is never saved,
-  never undone, and never changes the document revision. Studio reads it under
-  the `live` path root (`["live", "outputs", id, "sessions"]`) with the same
-  subscriptions as the document. `live` is `true` for all of it or a list of its
-  sections (`LIVE_SECTIONS`: `osc`, `outputs`, `displayHosts`, `packs`,
-  `shares`); the snapshot carries the sections asked for and only their patches
+  runtime has loaded, who shares into each Screen Share, and the Installation
+  Tempo phase. It is never saved, never undone, and never changes the document
+  revision. Studio reads it under the `live` path root
+  (`["live", "outputs", id, "sessions"]`) with the same subscriptions as the
+  document. `live` is `true` for all of it or a list of its sections
+  (`LIVE_SECTIONS`: `osc`, `outputs`, `displayHosts`, `packs`, `shares`,
+  `tempo`); the snapshot carries the sections asked for and only their patches
   follow (`liveStateFor`, `liveSectionWanted`). An Output page asks for
   `["packs"]` alone: the Packs say which entries its Layers can load, and an
   edit to an entry's beats reaches a playing clip through them; it never pays
-  for telemetry or Display Hosts.
+  for telemetry, Display Hosts or Tempo phase. The `tempo` section carries BPM,
+  `nextBeatInMs`, `nextBeatIndex` and `nextCount`. The Runtime samples the clock
+  at send time, and clients record when the sample arrived.
 - `attach` declares the connection an Output page showing one Output; the
   runtime keeps an **Output Session** per attached connection. `telemetry`
   reports frame interval, render work, resolution, pixel ratio and workload
@@ -1135,14 +1138,15 @@ the file). The runtime announces itself with Zeroconf as `_oscjson._tcp` and
 saved module reconnects whatever Installation is open; the open Installation's
 name is the root node's DESCRIPTION.
 
-The tree has two branches, one leaf per Controller at `/controller/<id>` and one
-per Macro at `/macro/<id>`, keyed by id so a rename or a move into a Group never
-breaks a mapping; the name, with its Group ("Looks · Tint"), is the leaf's
+The tree has one leaf per Controller at `/controller/<id>`, one per Macro at
+`/macro/<id>`, and a fixed `/tempo` branch for BPM, Tap, Sync, Beat and Count.
+Controller and Macro paths carry ids so a rename or a move into a Group never
+breaks a mapping. The name, with its Group ("Looks · Tint"), is the leaf's
 DESCRIPTION. A Number Controller is a float with RANGE 0..1 and CLIPMODE both, a
 Color Controller an RGBA color, a Text Controller a string, a Macro an impulse.
-Groups are not nodes. Nothing else is exposed: a Layer's Parameters are reached
-through a Controller, so that a value a hub drives is marked as driven in every
-inspector, and through Macros for everything else.
+Groups are not nodes. A Layer's Parameters are reached through a Controller, so
+that a value a hub drives is marked as driven in every inspector, and through
+Macros for everything else.
 
 An incoming message becomes the command Studio would send, under the actor
 "osc": a Controller message is `address.set` on `controller/<id>/value` (one
@@ -1150,28 +1154,91 @@ number or a boolean for a Number Controller, clamped to 0..1 and rounded past
 float32 noise; one RGBA argument or three or four numbers for a Color
 Controller; one string for a Text Controller, cut at the longest text it holds,
 never through a character), a Macro message is `address.trigger` on
-`macro/<id>/run` with any or no arguments. Bundles apply in order, their time
-tags ignored; wildcard addresses are rejected. Rejections are logged once per
-reason per window with a count of what was suppressed, so a misrouted fader does
-not flood the log.
+`macro/<id>/run` with any or no arguments. A Tempo message sets `tempo/bpm` or
+triggers `tempo/tap` or `tempo/sync`. Bundles apply in order, their time tags
+ignored; wildcard addresses are rejected. Rejections are logged once per reason
+per window with a count of what was suppressed, so a misrouted fader does not
+flood the log.
 
 The WebSocket carries the OSCQuery commands LISTEN and IGNORE, after which the
-runtime streams every change to a listened Controller as a binary OSC message,
-coalesced per event-loop turn like the deltas, and announces PATH_ADDED,
-PATH_REMOVED and PATH_CHANGED (a rename, or a move into another Group) so the
-hub refreshes its tree by itself. Binary frames on the same socket are OSC
-input, the same as UDP. The number of connected WebSocket clients and the port
-are part of the live state (`live/osc`), which Studio's status strip shows.
+runtime streams changes to listened Controllers and Tempo BPM as binary OSC
+messages, coalesced per event-loop turn like the deltas. Tempo Beat and Count
+stream on the musical grid. The runtime also announces PATH_ADDED, PATH_REMOVED
+and PATH_CHANGED (a rename, or a move into another Group) so the hub refreshes
+its tree by itself. Binary frames on the same socket are OSC input, the same as
+UDP. The number of connected WebSocket clients and the port are part of the live
+state (`live/osc`), which Studio's status strip shows.
 
 **Why one port for all three:** OSCQuery's HOST_INFO advertises OSC_PORT and
 WS_PORT; keeping them equal to the HTTP port means one number to open in a
 firewall and one to type when Zeroconf is blocked. **Why ids in paths and names
 in descriptions:** Chataigne shows names while mapping and stores paths; a path
-made of the name would break every mapping on a rename. **Why Controllers and
-Macros only:** the case for driving a Layer Parameter directly is convenience,
-and the case against is a value that changes with nothing in Studio saying who
-moved it. A Controller made from the row's own link menu is one click, and it
-leaves the mark.
+made of the name would break every mapping on a rename. **Why use Controllers
+for Layer Parameters:** the case for driving a Layer Parameter directly is
+convenience, and the case against is a value that changes with nothing in Studio
+saying who moved it. A Controller made from the row's own link menu is one
+click, and it leaves the mark.
+
+### Tempo
+
+Difracta owns the Installation's steady beat clock so the show hub can tap the
+music and listen to the resulting grid. The Installation stores BPM (default
+128, range 20–300) and Delay Compensation. The Runtime starts at beat 1 when the
+Installation opens. Phase and bar position belong to the running show and are
+never saved. The clock keeps running through Scene changes and Blackout.
+
+- **Tap** makes the arrival time a musical beat, with the count of the nearest
+  beat on the previous grid.
+- **Sync** makes the arrival time beat 1 of the four-beat bar at the current
+  BPM.
+- Tap calculates BPM from the mean interval across up to the last four taps,
+  starting with the second tap. Each interval starts at the previous Tap, even
+  if Sync occurs between taps. A gap over two seconds or an interval more than
+  25% from the series average starts a fresh series and keeps the BPM.
+- A direct BPM write keeps the most recent beat's time and count as the new
+  grid's anchor. BPM writes are performance: never undone, but like any change
+  to the saved part (an OSC Controller move included) they mark the Installation
+  dirty, so autosave keeps the tempo and the next save writes it.
+
+**Delay Compensation** is how early scheduled tempo events fire. Set it to how
+late the room sees the projection so predictable events land on the musical beat
+in the room. A negative value fires them late. Manual input fires when it
+arrives, and beat feedback follows the musical grid. Both bypass Delay
+Compensation. The Runtime calculates compensated fire times for subdivisions and
+multiples of a beat.
+
+OSCQuery exposes read/write `/tempo/bpm`, impulses `/tempo/tap` and
+`/tempo/sync`, and read-only `/tempo/beat` and `/tempo/count`. Count is 1
+through 4. Beat pulses true for 15% of the beat period. The Runtime schedules
+each beat from its steady grid with a dedicated timer, independent of the Output
+browsers’ frame rates. Subscribe with LISTEN on each leaf to receive its
+updates.
+
+Studio anchors a CSS bar animation on receipt of the Runtime's BPM, time until
+the next beat, and next count. The Runtime sends a fresh sample on Tap, Sync,
+BPM change and once per bar. The status dot flashes brighter on beat 1. Click
+the readout or dot to tap, or open the Installation inspector to set BPM, Tap,
+Sync or adjust Delay Compensation.
+
+From a shell, use `difracta tempo` to read BPM, Delay Compensation and the
+current beat count. Use `difracta tempo <bpm>`, `difracta tempo tap`,
+`difracta tempo sync` or `difracta tempo compensation <ms>` to change them.
+
+**Why**
+
+- **Phase is never saved:** a saved phase would be a time on a clock that
+  stopped; the next song needs a Tap anyway, and opening on beat 1 is honest.
+- **Tap keeps the bar count, Sync resets it:** re-tapping mid-song must not move
+  beat 1; Sync is the deliberate "this is the one".
+- **Compensation only for clock events:** a predictable event can fire early; a
+  pad press cannot be known before it arrives.
+- **Beat feedback is uncompensated:** it is what the operator compares to the
+  music, so it pulses on the beat as heard.
+- **Its own timer:** a timeout re-armed from the grid each beat never
+  accumulates drift or depends on when an Output browser renders.
+- **Studio anchors on receipt:** Studio and the Runtime may be on different
+  machines whose clocks disagree; "next beat in N ms" needs no shared clock, and
+  the per-bar resample keeps the two from drifting apart.
 
 ## Discovery
 

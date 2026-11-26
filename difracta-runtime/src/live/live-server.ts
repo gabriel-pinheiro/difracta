@@ -2,6 +2,7 @@ import type { Catalog, Patch } from "@difracta/core";
 import {
   ClientMessageSchema,
   EMPTY_LIVE_STATE,
+  liveSectionWanted,
   liveStateFor,
   PROTOCOL_VERSION,
   type ClientMessage,
@@ -14,6 +15,7 @@ import type { RawData, WebSocket } from "ws";
 
 import type { DocumentStore } from "../documents/document-store.ts";
 import type { PackStore } from "../packs/pack-store.ts";
+import type { InstallationTempo } from "../tempo/installation-tempo.ts";
 import { AttachedSession } from "./attached-session.ts";
 import { catalogRequests } from "./catalog-requests.ts";
 import { ClientSession } from "./client-session.ts";
@@ -45,6 +47,7 @@ export interface LiveServerOptions {
   /** The loaded Packs, `["packs", id]` in the live state; without one, Pack requests are refused. */
   readonly packs?: PackStore | undefined;
   readonly log: (message: string) => void;
+  readonly tempo?: InstallationTempo;
   /** The OSC door's state, part of the live state Studio shows. */
   readonly osc?:
     | {
@@ -116,6 +119,12 @@ export class LiveServer {
         });
         if (swapped) this.#resnapshot();
       }),
+      options.tempo?.onLive(() => {
+        const id = this.#attached.id;
+        if (id === undefined) return;
+        for (const { session, live } of this.#sessions.subscribedTo(id))
+          if (liveSectionWanted(live, "tempo")) session.queueTempo();
+      }) ?? (() => undefined),
       this.#presence.onChange(fanOutLive),
       this.#hosts.onChange(fanOutLive),
       this.#shares.onChange(fanOutLive),
@@ -137,6 +146,7 @@ export class LiveServer {
       ...this.#hosts.state(),
       packs: this.#options.packs?.state() ?? EMPTY_LIVE_STATE.packs,
       shares: this.#shares.state(),
+      tempo: this.#options.tempo?.live() ?? null,
     };
   }
 
@@ -156,6 +166,7 @@ export class LiveServer {
       socket,
       documentsModeFor(this.#options.documents, remoteAddress),
       () => this.#attached.id,
+      () => this.#options.tempo?.live() ?? null,
     );
     this.#sessions.add(session);
     socket.on("message", (raw) => {
