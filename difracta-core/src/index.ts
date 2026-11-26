@@ -9,6 +9,7 @@ export * from "./document/tempo.ts";
 export * from "./document/geometry.ts";
 export * from "./document/layers.ts";
 export * from "./document/macros.ts";
+export * from "./document/repeats.ts";
 export * from "./document/mappings.ts";
 export * from "./document/media.ts";
 export * from "./document/media-uses.ts";

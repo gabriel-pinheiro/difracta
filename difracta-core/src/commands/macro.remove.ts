@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { accepted, defineCommand, rejected } from "../command/command.ts";
 import { descendantMacros, dropActionsUnder } from "../document/macros.ts";
+import { removeRepeats } from "../document/repeats.ts";
 import type { Patch } from "../document/patch.ts";
 import { removalWarnings } from "./layer.remove.ts";
 
@@ -20,13 +21,17 @@ export const macroRemove = defineCommand({
       macro.id,
       ...descendantMacros(document.macros, macro.id).map((child) => child.id),
     ];
-    const patches: Patch[] = dropActionsUnder(
-      document,
-      removed.map((id) => `macro/${id}/`),
-    ).filter((patch) => !removed.includes(String(patch.path[1])));
+    const repeats = Object.values(document.repeats).filter((repeat) =>
+      removed.includes(repeat.macroId),
+    );
+    const patches: Patch[] = dropActionsUnder(document, [
+      ...removed.map((id) => `macro/${id}/`),
+      ...repeats.map(({ id }) => `repeat/${id}/`),
+    ]).filter((patch) => !removed.includes(String(patch.path[1])));
     const warnings = removalWarnings(document, patches, macro.name);
     for (const id of removed)
       patches.push({ op: "remove", path: ["macros", id] });
+    patches.push(...removeRepeats(document, repeats));
     return accepted(patches, undefined, warnings);
   },
 });

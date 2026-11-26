@@ -309,6 +309,59 @@ describe("live protocol", () => {
     studio.close();
   });
 
+  it("sends a Repeat's Controller delta before its Cue to an Output", async () => {
+    await runtime.store.create("Repeat", { blank: true });
+    const session = runtime.store.currentSession();
+    if (session === undefined) throw new Error("No Installation");
+    for (const [name, payload] of [
+      ["scene.create", { id: "s", name: "Live" }],
+      ["layer.create", { id: "v", sceneId: "s", kind: "visual" }],
+      ["layer.visual", { layerId: "v", visual: "thunder" }],
+      ["controller.create", { id: "level", kind: "number" }],
+      ["macro.create", { id: "hit" }],
+      [
+        "macro.actions.add",
+        {
+          macroId: "hit",
+          actions: [
+            { kind: "set", address: "controller/level/value", value: 0.5 },
+            { kind: "trigger", address: "layer/v/cue/flash" },
+          ],
+        },
+      ],
+      ["repeat.create", { id: "r", macroId: "hit", division: "1/16" }],
+    ] as const) {
+      const result = session.execute(name, payload, "test");
+      if (!result.ok) throw new Error(result.error);
+    }
+    const output = new DifractaClient({
+      url,
+      kind: "output",
+      reconnect: false,
+    });
+    try {
+      const view = output.openDocument(session.document.installation.id);
+      await waitFor(() => view.get());
+      const heard: { address: string; value: unknown }[] = [];
+      view.subscribeEvents((address) => {
+        heard.push({
+          address,
+          value: view.valueAt(["controllers", "level", "value"]),
+        });
+      });
+      const result = session.execute(
+        "address.set",
+        { address: "repeat/r/enabled", value: true },
+        "test",
+      );
+      expect(result.ok).toBe(true);
+      await waitFor(() => heard[0]);
+      expect(heard[0]).toEqual({ address: "layer/v/cue/flash", value: 0.5 });
+    } finally {
+      output.close();
+    }
+  });
+
   it("announces fired Cues to every subscriber without touching the document", async () => {
     const studio = new DifractaClient({
       url,

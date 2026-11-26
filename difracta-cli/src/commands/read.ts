@@ -25,6 +25,7 @@ const ADDRESS_HEADS = new Set([
   "scene",
   "controller",
   "macro",
+  "repeat",
   "surface",
 ]);
 
@@ -137,7 +138,9 @@ export function registerRead(program: Command, cli: Cli): void {
               : document.controllers[link.controllerId];
           return {
             ...entry,
-            value: getAtPath(document, entry.path),
+            value: entry.sparse
+              ? effectiveValue(document, entry)
+              : getAtPath(document, entry.path),
             ...(link === undefined
               ? {}
               : {

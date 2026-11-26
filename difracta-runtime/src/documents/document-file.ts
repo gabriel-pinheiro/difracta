@@ -61,6 +61,7 @@ const DocumentFileSchema = z
     controllers: DocumentSchema.shape.controllers.default({}),
     links: DocumentSchema.shape.links.default({}),
     macros: DocumentSchema.shape.macros.default({}),
+    repeats: DocumentSchema.shape.repeats.default({}),
   })
   .strict();
 
@@ -93,6 +94,7 @@ export function serializeDocument(document: Document): string {
     controllers: document.controllers,
     links: document.links,
     macros: document.macros,
+    repeats: document.repeats,
   };
   return `${JSON.stringify(sortKeys(file), null, 2)}\n`;
 }
@@ -138,6 +140,7 @@ export function parseDocumentFile(text: string): ParsedDocumentFile {
       controllers: parsed.data.controllers as Document["controllers"],
       links: parsed.data.links as Document["links"],
       macros: parsed.data.macros as Document["macros"],
+      repeats: parsed.data.repeats as Document["repeats"],
       operational: defaultOperational,
     },
   };

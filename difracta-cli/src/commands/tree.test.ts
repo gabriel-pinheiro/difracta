@@ -13,6 +13,7 @@ function stage(): Document {
   let document = emptyDocument("Living");
   for (const [name, payload] of [
     ["macro.create", { id: "hit", name: "Hit" }],
+    ["repeat.create", { id: "pulse", macroId: "hit" }],
     ["controller.create", { id: "words", kind: "text", name: "Words" }],
     ["controller.create", { id: "g", kind: "group", name: "Looks" }],
     [
@@ -54,6 +55,12 @@ describe("oscLeaves", () => {
         value: "Boa noite\nLisboa",
       },
       { path: "/macro/hit", type: "I", description: "Hit" },
+      {
+        path: "/repeat/pulse",
+        type: "F",
+        description: "Hit · Hit 1/4",
+        value: false,
+      },
       { path: "/tempo/bpm", type: "f", description: "BPM", value: 128 },
       { path: "/tempo/tap", type: "I", description: "Tap" },
       { path: "/tempo/sync", type: "I", description: "Sync" },
@@ -68,6 +75,7 @@ describe("oscLeaves", () => {
       `${"/controller/tint".padEnd(36)} r  Looks · Tint  [1,1,1,1]`,
       `${"/controller/words".padEnd(36)} s  Words  "Boa noite\\nLisboa"`,
       `${"/macro/hit".padEnd(36)} I  Hit`,
+      `${"/repeat/pulse".padEnd(36)} F  Hit · Hit 1/4  false`,
       `${"/tempo/bpm".padEnd(36)} f  BPM  128`,
       `${"/tempo/tap".padEnd(36)} I  Tap`,
       `${"/tempo/sync".padEnd(36)} I  Sync`,

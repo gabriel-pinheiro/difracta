@@ -3,7 +3,12 @@ import { resolveAddress } from "@difracta/core";
 import type { DocumentSession } from "../documents/document-session.ts";
 import type { OscMessage } from "./osc-codec.ts";
 import { targetOf } from "./osc-tree.ts";
-import { colorFrom, controllerNumber, textFrom } from "./osc-values.ts";
+import {
+  colorFrom,
+  controllerNumber,
+  numberFrom,
+  textFrom,
+} from "./osc-values.ts";
 import { applyTempoMessage } from "./tempo-osc.ts";
 
 /** Routes an OSC message to the same Address commands Studio uses. */
@@ -34,6 +39,20 @@ export function applyOscMessage(
     if (!result.ok) reject("refused", `${message.address}: ${result.error}`);
     for (const warning of result.ok ? (result.warnings ?? []) : [])
       reject("skipped", `${message.address}: ${warning}`);
+    return;
+  }
+  if (target.kind === "repeat") {
+    const value = numberFrom(message.args);
+    if (value === undefined) {
+      reject("bad-arguments", message.address);
+      return;
+    }
+    const result = session.execute(
+      "address.set",
+      { address: `repeat/${target.id}/enabled`, value: value >= 0.5 },
+      "osc",
+    );
+    if (!result.ok) reject("refused", `${message.address}: ${result.error}`);
     return;
   }
   const controller = session.document.controllers[target.id];

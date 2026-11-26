@@ -1,0 +1,19 @@
+.repeat-flash {
+  animation: repeat-flash linear infinite;
+}
+
+@keyframes repeat-flash {
+  0% {
+    opacity: 1;
+  }
+  40%,
+  100% {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .repeat-flash {
+    animation: none;
+  }
+}

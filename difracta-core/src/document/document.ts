@@ -21,6 +21,7 @@ import {
 import { ColorSchema, ParameterValuesSchema } from "../catalog/parameters.ts";
 import { CornerNameSchema, PointSchema, QuadSchema } from "./geometry.ts";
 import { DEFAULT_ORDER_KEY } from "./order.ts";
+import { RepeatSchema, type Repeat } from "./repeats.ts";
 import { DEFAULT_TEMPO, TempoSchema } from "./tempo.ts";
 import { settings } from "../settings.ts";
 
@@ -679,6 +680,7 @@ export const OperationalSchema = z
      * the list never breaks it.
      */
     sequence: z.record(z.string(), z.number().int().nonnegative()),
+    repeats: z.record(z.string(), z.literal(true)),
   })
   .strict();
 export type Operational = z.infer<typeof OperationalSchema>;
@@ -704,6 +706,7 @@ export const DocumentSchema = z
     controllers: z.record(z.string(), ControllerSchema),
     links: z.record(z.string(), LinkSchema),
     macros: z.record(z.string(), MacroSchema),
+    repeats: z.record(z.string(), RepeatSchema),
     operational: OperationalSchema,
   })
   .strict();
@@ -724,6 +727,7 @@ export interface Document {
   readonly controllers: Table<Controller>;
   readonly links: Table<Link>;
   readonly macros: Table<Macro>;
+  readonly repeats: Table<Repeat>;
   readonly operational: Operational;
 }
 
@@ -743,6 +747,7 @@ export const TABLE_SCHEMAS = {
   controllers: ControllerSchema,
   links: LinkSchema,
   macros: MacroSchema,
+  repeats: RepeatSchema,
 } as const;
 export type TableName = keyof typeof TABLE_SCHEMAS;
 
@@ -760,6 +765,7 @@ export const ORDERED_TABLES = [
   "layers",
   "controllers",
   "macros",
+  "repeats",
 ] as const satisfies readonly TableName[];
 export type OrderedTableName = (typeof ORDERED_TABLES)[number];
 
@@ -778,6 +784,7 @@ export const PARENT_FIELDS: Partial<
   layers: ["sceneId", "parentId"],
   controllers: ["parentId"],
   macros: ["parentId"],
+  repeats: ["macroId"],
 };
 
 /** The entities of `table` that share `entity`'s parent, `entity` included. */
@@ -803,6 +810,7 @@ export const defaultOperational: Operational = {
   blackout: false,
   calibration: null,
   sequence: {},
+  repeats: {},
 };
 
 export function emptyDocument(name: string): Document {
@@ -827,6 +835,7 @@ export function emptyDocument(name: string): Document {
     controllers: {},
     links: {},
     macros: {},
+    repeats: {},
     operational: defaultOperational,
   };
 }

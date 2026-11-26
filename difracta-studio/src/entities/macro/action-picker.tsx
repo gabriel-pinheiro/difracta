@@ -91,6 +91,7 @@ const HEADING_RANK: Record<string, number> = {
   Scenes: 1,
   Controllers: 3,
   Macros: 4,
+  Repeats: 5,
   Surfaces: 5,
 };
 
@@ -159,6 +160,8 @@ function place(
       return id === macro.id
         ? undefined
         : { group: "Macros", owner: resolved.owner ?? "" };
+    case "repeat":
+      return { group: "Repeats", owner: resolved.owner ?? "" };
     case "layer": {
       const layer = document.layers[id];
       if (layer === undefined) return undefined;

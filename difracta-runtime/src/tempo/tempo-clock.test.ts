@@ -75,3 +75,9 @@ it("finds the next strictly future fire time for a beat fraction or multiple", (
   expect(clock.nextEventTime(2, 100)).toBe(1_000);
   expect(() => clock.nextEventTime(0, 0)).toThrow(RangeError);
 });
+
+it("steps past a fractional grid point whose quotient rounds below its index", () => {
+  const clock = new TempoClock(120, () => 100);
+  const first = clock.nextEventTime(1 / 6, 0);
+  expect(clock.nextEventTime(1 / 6, 0, first)).toBe(100 + 2 * (500 * (1 / 6)));
+});

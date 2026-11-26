@@ -8,6 +8,7 @@ import { registerDocuments } from "./commands/documents.ts";
 import { registerMedia } from "./commands/media.ts";
 import { registerPacks } from "./commands/packs.ts";
 import { registerRead } from "./commands/read.ts";
+import { registerRepeat } from "./commands/repeat.ts";
 import { registerRun } from "./commands/run.ts";
 import { registerRuntimes } from "./commands/runtimes.ts";
 import { registerShare } from "./commands/share.ts";
@@ -56,6 +57,7 @@ registerPacks(program, cli);
 registerMedia(program, cli);
 registerShare(program, cli);
 registerTempo(program, cli);
+registerRepeat(program, cli);
 
 try {
   await program.parseAsync();

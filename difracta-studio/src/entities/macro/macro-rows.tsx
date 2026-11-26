@@ -1,6 +1,18 @@
 import type { DocumentView } from "@difracta/client";
-import { childMacros, type Macro, type Table } from "@difracta/core";
-import { Copy, Play, Trash2, Ungroup } from "lucide-react";
+import {
+  childMacros,
+  macroRepeats,
+  type Macro,
+  type Repeat,
+  type Table,
+} from "@difracta/core";
+import {
+  Copy,
+  Play,
+  Repeat as RepeatIcon,
+  Trash2,
+  Ungroup,
+} from "lucide-react";
 
 import {
   ContextMenu,
@@ -9,6 +21,7 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import { RepeatRows } from "@/entities/repeat/repeat-rows";
 import { useCommand, useDocumentPath } from "@/lib/client";
 import { useExpansion } from "@/navigator/expansion";
 import {
@@ -30,11 +43,13 @@ export function MacroRows({
   parentId,
   depth,
   createItems,
+  addRepeat,
 }: {
   readonly view: DocumentView;
   readonly parentId: string | null;
   readonly depth: number;
   readonly createItems: (parentId: string | null) => readonly CreateItem[];
+  readonly addRepeat: (macroId: string) => void;
 }) {
   const command = useCommand(view);
   const removeEntity = useRemoveEntity();
@@ -42,6 +57,7 @@ export function MacroRows({
   const { selection, select } = useSelection();
   const { isExpanded, setExpanded } = useExpansion();
   const macros = useDocumentPath<Table<Macro>>(view, ["macros"]) ?? {};
+  const repeats = useDocumentPath<Table<Repeat>>(view, ["repeats"]) ?? {};
   const rows = childMacros(macros, parentId);
   const moveInto = (macroId: string, target: Macro): void =>
     void command("macro.move", { macroId, parentId: target.id, after: null });
@@ -64,7 +80,9 @@ export function MacroRows({
     >
       {rows.map((macro) => {
         const group = macro.kind === "group";
-        const expanded = group && isExpanded("macro", macro.id);
+        const children = group ? [] : macroRepeats(repeats, macro.id);
+        const canExpand = group || children.length > 0;
+        const expanded = canExpand && isExpanded("macro", macro.id);
         return (
           <SortableItem
             key={macro.id}
@@ -85,7 +103,7 @@ export function MacroRows({
                   selected={isSelected(selection, "macro", macro.id)}
                   expanded={expanded}
                   onToggle={
-                    group
+                    canExpand
                       ? (next) => setExpanded("macro", macro.id, next)
                       : undefined
                   }
@@ -121,9 +139,14 @@ export function MacroRows({
                   </>
                 )}
                 {macro.kind === "macro" && (
-                  <ContextMenuItem onClick={() => run(macro)}>
-                    <Play /> Run
-                  </ContextMenuItem>
+                  <>
+                    <ContextMenuItem onClick={() => run(macro)}>
+                      <Play /> Run
+                    </ContextMenuItem>
+                    <ContextMenuItem onClick={() => addRepeat(macro.id)}>
+                      <RepeatIcon /> Add Repeat
+                    </ContextMenuItem>
+                  </>
                 )}
                 <ContextMenuItem
                   onClick={() =>
@@ -150,14 +173,23 @@ export function MacroRows({
                 </ContextMenuItem>
               </ContextMenuContent>
             </ContextMenu>
-            {expanded && (
-              <MacroRows
-                view={view}
-                parentId={macro.id}
-                depth={depth + 1}
-                createItems={createItems}
-              />
-            )}
+            {expanded &&
+              (group ? (
+                <MacroRows
+                  view={view}
+                  parentId={macro.id}
+                  depth={depth + 1}
+                  createItems={createItems}
+                  addRepeat={addRepeat}
+                />
+              ) : (
+                <RepeatRows
+                  view={view}
+                  macroId={macro.id}
+                  depth={depth + 1}
+                  repeats={children}
+                />
+              ))}
           </SortableItem>
         );
       })}

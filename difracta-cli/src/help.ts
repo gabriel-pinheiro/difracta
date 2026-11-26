@@ -143,6 +143,9 @@ Working from a shell
              puts a Surface on a Slice, "frame" on the whole Projection
              Frame, null back on its own corners.
 
+  Repeats    repeat <id|name> [on|off|toggle]  read or switch a Repeat.
+             macros lists each Repeat under the Macro it runs.
+
   Tempo      tempo  reads BPM, Delay Compensation and beat count.
              tempo <bpm>  sets the rate (20–300), saved on the next save.
              tempo tap  marks a beat; tempo sync marks beat 1.
@@ -153,6 +156,7 @@ Working from a shell
              layer/<id|name>/mix (Filter Layers)
              layer/<id|name>/param/<key>      layer/<id|name>/cue/<key>
              controller/<id|name>/value       macro/<id|name>/run
+             repeat/<id>/enabled
              tempo/bpm                        tempo/tap   tempo/sync
              scene/<id|name>/play             surface/<id|name>/render-scale
              installation/blackout            ("addresses" lists them all)

@@ -193,6 +193,8 @@ export class OscServer {
           (patch) =>
             patch.path[0] === "controllers" ||
             patch.path[0] === "macros" ||
+            patch.path[0] === "repeats" ||
+            (patch.path[0] === "operational" && patch.path[1] === "repeats") ||
             (patch.path[0] === "installation" &&
               (patch.path.length === 1 || patch.path[1] === "tempo")),
         )
@@ -233,7 +235,7 @@ export class OscServer {
       }
       if (
         before.node.DESCRIPTION !== leaf.node.DESCRIPTION ||
-        before.node.TYPE !== leaf.node.TYPE
+        (leaf.target.kind !== "repeat" && before.node.TYPE !== leaf.node.TYPE)
       )
         this.#notify({ COMMAND: "PATH_CHANGED", DATA: path });
       if (JSON.stringify(before.node.VALUE) === JSON.stringify(leaf.node.VALUE))
@@ -244,6 +246,10 @@ export class OscServer {
           this.#attachedSession?.document.controllers[target.id];
         if (controller !== undefined)
           this.#push(path, controllerArguments(controller));
+      } else if (target.kind === "repeat") {
+        this.#push(path, [
+          { type: leaf.node.VALUE?.[0] === true ? "true" : "false" },
+        ]);
       } else if (target.kind === "tempo" && target.id === "bpm") {
         const bpm = this.#attachedSession?.document.installation.tempo.bpm;
         if (bpm !== undefined)

@@ -77,7 +77,8 @@ Document
 ├── controllers { [id]: Controller }  kind, parentId, order; number: value 0..1; color: value
 ├── links { [id]: Link }              controllerId, address, anchors
 ├── macros { [id]: Macro }            kind, parentId, order; macro: actions [set|toggle|trigger, chance?], mode, count
-└── operational { blackout, calibration, sequence }   replicated, never saved
+├── repeats { [id]: Repeat }          macroId, division, offbeat, order
+└── operational { blackout, calibration, sequence, repeats }   replicated, never saved
 ```
 
 Entity names inside one table are unique, or, for child entities such as Masks,
@@ -1139,14 +1140,15 @@ saved module reconnects whatever Installation is open; the open Installation's
 name is the root node's DESCRIPTION.
 
 The tree has one leaf per Controller at `/controller/<id>`, one per Macro at
-`/macro/<id>`, and a fixed `/tempo` branch for BPM, Tap, Sync, Beat and Count.
-Controller and Macro paths carry ids so a rename or a move into a Group never
-breaks a mapping. The name, with its Group ("Looks · Tint"), is the leaf's
-DESCRIPTION. A Number Controller is a float with RANGE 0..1 and CLIPMODE both, a
-Color Controller an RGBA color, a Text Controller a string, a Macro an impulse.
-Groups are not nodes. A Layer's Parameters are reached through a Controller, so
-that a value a hub drives is marked as driven in every inspector, and through
-Macros for everything else.
+`/macro/<id>`, one boolean switch per Repeat at `/repeat/<id>`, and a fixed
+`/tempo` branch for BPM, Tap, Sync, Beat and Count. These paths carry ids so a
+rename or a move into a Group never breaks a mapping. The name, with its Group
+("Looks · Tint"), is the leaf's DESCRIPTION. A Number Controller is a float with
+RANGE 0..1 and CLIPMODE both, a Color Controller an RGBA color, a Text
+Controller a string, a Macro an impulse. Groups are not nodes. A Layer's
+Parameters are reached through a Controller, so that a value a hub drives is
+marked as driven in every inspector, and through Macros for other hits. A held
+pad can drive a Repeat switch directly.
 
 An incoming message becomes the command Studio would send, under the actor
 "osc": a Controller message is `address.set` on `controller/<id>/value` (one
@@ -1154,20 +1156,21 @@ number or a boolean for a Number Controller, clamped to 0..1 and rounded past
 float32 noise; one RGBA argument or three or four numbers for a Color
 Controller; one string for a Text Controller, cut at the longest text it holds,
 never through a character), a Macro message is `address.trigger` on
-`macro/<id>/run` with any or no arguments. A Tempo message sets `tempo/bpm` or
-triggers `tempo/tap` or `tempo/sync`. Bundles apply in order, their time tags
-ignored; wildcard addresses are rejected. Rejections are logged once per reason
-per window with a count of what was suppressed, so a misrouted fader does not
-flood the log.
+`macro/<id>/run` with any or no arguments. A Repeat message sets
+`repeat/<id>/enabled` from a boolean or a number, on from 0.5. A Tempo message
+sets `tempo/bpm` or triggers `tempo/tap` or `tempo/sync`. Bundles apply in
+order, their time tags ignored; wildcard addresses are rejected. Rejections are
+logged once per reason per window with a count of what was suppressed, so a
+misrouted fader does not flood the log.
 
 The WebSocket carries the OSCQuery commands LISTEN and IGNORE, after which the
-runtime streams changes to listened Controllers and Tempo BPM as binary OSC
-messages, coalesced per event-loop turn like the deltas. Tempo Beat and Count
-stream on the musical grid. The runtime also announces PATH_ADDED, PATH_REMOVED
-and PATH_CHANGED (a rename, or a move into another Group) so the hub refreshes
-its tree by itself. Binary frames on the same socket are OSC input, the same as
-UDP. The number of connected WebSocket clients and the port are part of the live
-state (`live/osc`), which Studio's status strip shows.
+runtime streams changes to listened Controllers, Repeats and Tempo BPM as binary
+OSC messages, coalesced per event-loop turn like the deltas. Tempo Beat and
+Count stream on the musical grid. The runtime also announces PATH_ADDED,
+PATH_REMOVED and PATH_CHANGED (a rename, or a move into another Group) so the
+hub refreshes its tree by itself. Binary frames on the same socket are OSC
+input, the same as UDP. The number of connected WebSocket clients and the port
+are part of the live state (`live/osc`), which Studio's status strip shows.
 
 **Why one port for all three:** OSCQuery's HOST_INFO advertises OSC_PORT and
 WS_PORT; keeping them equal to the HTTP port means one number to open in a
@@ -1223,6 +1226,26 @@ Sync or adjust Delay Compensation.
 From a shell, use `difracta tempo` to read BPM, Delay Compensation and the
 current beat count. Use `difracta tempo <bpm>`, `difracta tempo tap`,
 `difracta tempo sync` or `difracta tempo compensation <ms>` to change them.
+
+#### Repeats
+
+A Repeat runs one Macro on a Division of the Tempo grid. The grid starts at beat
+index zero on open or Sync, placing 1 bar and 2 bars on downbeats. Off-beat
+moves the grid by half a Division. A Repeat starts off when the Installation
+opens. Turning it on always waits for the next compensated point strictly after
+enable. Use the switch in Studio, `difracta repeat <name> [on|off|toggle]`, or
+the OSC leaf `/repeat/<id>`. The navigator icon flashes on the musical grid.
+
+Each grid point fires at most once per Repeat. After a stall, the Runtime skips
+missed points. Tap, Sync, BPM, Delay Compensation, Division and Off-beat changes
+use the next point of the updated grid without an extra hit. The Runtime arms an
+exact timer per Repeat. The Cue reaches the Outputs over the live socket and is
+drawn on their next display frame.
+
+Repeats have their own table because each is an independently addressed switch
+with its own timing and order. Studio shows them under the Macro they run. Their
+definitions are saved with the Installation and they can move between Macros.
+The switch states belong to the running show.
 
 **Why**
 
@@ -2661,18 +2684,22 @@ mistake for an override. A Layer whose Enabled is linked shows a link glyph in
 place of its eye.
 
 The Macros section has the same shape, each Macro row with its action count and
-a Run button, and starts closed unless it is empty. The Macro inspector has the
-name, Run, the Run Mode with its count when Some, and the actions in the order
-they run: each with its target, its Chance as a percent readout clicked to type
-(100 clears it), the value it sets edited with the same control the Address has
-in its own inspector (a media Address gets the same select and "+", so a Macro
-swaps artwork from the same control), a Set or Toggle choice on switches, a grip
-to drag it elsewhere in the list, the reason it would be skipped, if any, and in
-Sequence a Next mark on the action the next run fires. "Add action…" opens the
-same picker as Links, now over every Address in the Installation under its
-Scene, Controllers, Macros, Scenes and Installation headings; each pick becomes
-a set of the current value, or a trigger. A run that skipped anything shows a
-toast naming what and why.
+a Run button, and starts closed unless it is empty. Repeats appear as sortable
+child rows under their Macro, with a switch and a flashing icon while enabled.
+The section and Group create menus offer Repeat, with a Macro picker. A Macro's
+context menu and inspector offer Add Repeat for that Macro. The Repeat inspector
+edits its name, Macro, Division and Off-beat, and has its Enabled switch. The
+Macro inspector has the name, Run, the Run Mode with its count when Some, and
+the actions in the order they run: each with its target, its Chance as a percent
+readout clicked to type (100 clears it), the value it sets edited with the same
+control the Address has in its own inspector (a media Address gets the same
+select and "+", so a Macro swaps artwork from the same control), a Set or Toggle
+choice on switches, a grip to drag it elsewhere in the list, the reason it would
+be skipped, if any, and in Sequence a Next mark on the action the next run
+fires. "Add action…" opens the same picker as Links, now over every Address in
+the Installation under its Scene, Controllers, Macros, Repeats, Scenes and
+Installation headings; each pick becomes a set of the current value, or a
+trigger. A run that skipped anything shows a toast naming what and why.
 
 The Library is the picker for Visuals and Filters. It is bound to one Visual or
 Filter Layer and takes over the center column while open, leaving the Preview

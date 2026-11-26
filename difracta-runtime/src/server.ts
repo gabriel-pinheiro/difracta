@@ -28,6 +28,7 @@ import { packsCacheDir, registryFile } from "./packs/platform-dirs.ts";
 import { PackRegistry } from "./packs/registry.ts";
 import { locateTools } from "./packs/tools.ts";
 import { InstallationTempo } from "./tempo/installation-tempo.ts";
+import { RepeatScheduler } from "./tempo/repeat-scheduler.ts";
 
 export const RUNTIME_VERSION = "0.4.0";
 
@@ -73,6 +74,7 @@ export async function buildRuntime(
     log,
   });
   const tempo = new InstallationTempo(store);
+  const repeats = new RepeatScheduler(store, tempo, log);
   const osc =
     config.oscPort === undefined
       ? undefined
@@ -211,6 +213,7 @@ export async function buildRuntime(
     },
     async close() {
       live.close();
+      repeats.close();
       tempo.close();
       packs.close();
       await osc?.close();

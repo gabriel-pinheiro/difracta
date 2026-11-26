@@ -3,6 +3,7 @@ import type { TempoLive } from "@difracta/protocol";
 
 import type { DocumentSession } from "../documents/document-session.ts";
 import type { DocumentStore } from "../documents/document-store.ts";
+import type { RepeatGrid } from "./repeat-scheduler.ts";
 import { TempoClock } from "./tempo-clock.ts";
 
 export interface BeatFeedback {
@@ -14,10 +15,12 @@ export interface BeatFeedback {
 export class InstallationTempo {
   readonly #liveListeners = new Set<() => void>();
   readonly #beatListeners = new Set<(feedback: BeatFeedback) => void>();
+  readonly #repeatGridListeners = new Set<() => void>();
   readonly #unsubscribeStore: () => void;
   #unsubscribeSession: (() => void) | undefined;
   #session: DocumentSession | undefined;
   #clock: TempoClock | undefined;
+  #grid: RepeatGrid | undefined;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #lastBeat = 0;
   #feedback: BeatFeedback = { beat: false, count: 1 };
@@ -50,6 +53,28 @@ export class InstallationTempo {
     };
   }
 
+  repeatGrid(): RepeatGrid | undefined {
+    return this.#grid;
+  }
+
+  onRepeatGrid(listener: () => void): () => void {
+    this.#repeatGridListeners.add(listener);
+    return () => this.#repeatGridListeners.delete(listener);
+  }
+
+  #setGrid(clock: TempoClock, compensationMs: number, changedAt: number): void {
+    this.#grid = {
+      changedAt,
+      next: (division, offbeat, after) =>
+        clock.nextEventTime(
+          division,
+          compensationMs - (offbeat ? (division * clock.periodMs) / 2 : 0),
+          after,
+        ),
+    };
+    for (const listener of this.#repeatGridListeners) listener();
+  }
+
   feedback(): BeatFeedback {
     return this.#feedback;
   }
@@ -76,6 +101,7 @@ export class InstallationTempo {
     clearTimeout(this.#timer);
     this.#session = session;
     this.#clock = undefined;
+    this.#grid = undefined;
     if (session === undefined) {
       this.#setFeedback({ beat: false, count: 1 });
       return;
@@ -85,11 +111,18 @@ export class InstallationTempo {
       this.now,
     );
     this.#clock = clock;
+    let compensationMs = session.document.installation.tempo.compensationMs;
+    this.#setGrid(clock, compensationMs, clock.beatTime(0));
     const delta = session.onDelta(() => {
-      const bpm = session.document.installation.tempo.bpm;
-      if (bpm === clock.bpm) return;
+      const { bpm, compensationMs: nextCompensation } =
+        session.document.installation.tempo;
+      const bpmChanged = bpm !== clock.bpm;
+      if (!bpmChanged && nextCompensation === compensationMs) return;
       const at = this.now();
+      compensationMs = nextCompensation;
       clock.setBpm(bpm, at);
+      this.#setGrid(clock, compensationMs, at);
+      if (!bpmChanged) return;
       const beat = clock.beatAt(at);
       this.#lastBeat = beat.index;
       if (beat.count !== this.#feedback.count)
@@ -110,6 +143,7 @@ export class InstallationTempo {
           "tempo",
         );
       }
+      this.#setGrid(clock, compensationMs, at);
       this.#pulse(clock, at);
       this.#publishLive();
     });

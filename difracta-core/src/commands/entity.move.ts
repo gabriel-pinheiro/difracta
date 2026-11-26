@@ -28,6 +28,7 @@ const labels: Record<OrderedTableName, string> = {
   layers: "Layer",
   controllers: "Controller",
   macros: "Macro",
+  repeats: "Repeat",
 };
 
 /** Every ordered entity of the table `moving` sits in, with the table each patch goes to. */

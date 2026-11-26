@@ -52,6 +52,7 @@ function stage(): Document {
     ["controller.create", { id: "ctl_e", kind: "number", name: "Energy" }],
     ["controller.create", { id: "ctl_g", kind: "group", name: "Looks" }],
     ["macro.create", { id: "mac_hit", name: "Hit" }],
+    ["repeat.create", { id: "r", macroId: "mac_hit", division: "1/8" }],
     ["output.create", { id: "out_beam", name: "Beam" }],
     ["output-mask.create", { id: "om_tv", outputId: "out_tv", name: "Window" }],
     [
@@ -361,4 +362,29 @@ describe("Slices", () => {
       }),
     ).toEqual({ surfaceId: "sur_wall", follow: null });
   });
+});
+
+it("resolves Repeat names with divisions in commands and Addresses", () => {
+  const document = stage();
+  expect(resolvePathNames(document, "repeats/Hit 1/8")).toBe("repeats/r");
+  expect(resolvePathNames(document, "repeats/Hit 1/8/division")).toBe(
+    "repeats/r/division",
+  );
+  expect(resolveAddressNames(document, "repeat/Hit 1/8/enabled")).toBe(
+    "repeat/r/enabled",
+  );
+  expect(
+    resolvePayloadNames(document, "repeat.update", {
+      id: "Hit 1/8",
+      macroId: "Hit",
+    }),
+  ).toEqual({ id: "r", macroId: "mac_hit" });
+  expect(
+    resolvePayloadNames(document, "repeat.create", {
+      id: "new",
+      macroId: "Hit",
+      division: "1/4",
+      after: "Hit 1/8",
+    }),
+  ).toEqual({ id: "new", macroId: "mac_hit", division: "1/4", after: "r" });
 });

@@ -100,6 +100,12 @@ describe("OSC tree", () => {
       ["/tempo/count", "Count", "i"],
     ]);
     const tree = buildTree(document);
+    expect(Object.keys(tree.CONTENTS ?? {})).toEqual([
+      "controller",
+      "macro",
+      "repeat",
+      "tempo",
+    ]);
     expect(tree.CONTENTS?.controller?.CONTENTS?.energy).toMatchObject({
       ACCESS: 3,
       RANGE: [{ MIN: 0, MAX: 1 }],

@@ -353,7 +353,13 @@ describe("DocumentStore", () => {
         controllers: {},
         links: {},
         macros: {},
-        operational: { blackout: true, calibration: null, sequence: {} },
+        repeats: {},
+        operational: {
+          blackout: true,
+          calibration: null,
+          sequence: {},
+          repeats: {},
+        },
       }),
     );
     expect(round.ok && round.document.operational.blackout).toBe(false);

@@ -1,9 +1,11 @@
 import {
   flattenTree,
+  macroRepeats,
   qualifiedName,
   type Color,
   type ControllerKind,
   type Document,
+  type Macro,
 } from "@difracta/core";
 import type { Command } from "commander";
 
@@ -20,7 +22,38 @@ import {
   sceneRows,
   sceneTree,
   treeNodes,
+  type TreeNode,
 } from "../scene-tree.ts";
+
+import { describeRepeat, repeatStatus } from "./repeat.ts";
+
+function withRepeats(document: Document, nodes: readonly TreeNode<Macro>[]) {
+  return nodes.map((node): MacroListing => ({
+    ...node,
+    children: withRepeats(document, node.children),
+    ...(node.kind === "macro" && {
+      repeats: macroRepeats(document.repeats, node.id).map((repeat) =>
+        repeatStatus(document, repeat),
+      ),
+    }),
+  }));
+}
+
+type MacroListing = TreeNode<Macro> & {
+  readonly children: readonly MacroListing[];
+  readonly repeats?: readonly ReturnType<typeof repeatStatus>[];
+};
+
+function macroLines(nodes: readonly MacroListing[], depth = 0): string[] {
+  const indent = "  ".repeat(depth);
+  return nodes.flatMap((node) => [
+    indent + describeMacro(node),
+    ...(node.repeats ?? []).map(
+      (repeat) => indent + "  " + describeRepeat(repeat),
+    ),
+    ...macroLines(node.children, depth + 1),
+  ]);
+}
 
 /** The OSC type tag of each kind of Controller's leaf. */
 const OSC_TYPES = {
@@ -34,13 +67,16 @@ export interface OscLeafRow {
   /** The OSC type tag: f, r or s for a Controller, I for a Macro; the Tempo leaves carry their own tags. */
   readonly type: string;
   readonly description: string;
-  /** A Controller's value or the current BPM. */
-  readonly value?: number | Color | string;
+  /** A Controller's value, a Repeat's switch state or the current BPM. */
+  readonly value?: number | Color | string | boolean;
 }
 
 /** The leaves of the OSC tree as the runtime serves them: Controllers and Macros in navigator order, then Tempo. */
 export function oscLeaves(
-  document: Pick<Document, "controllers" | "macros" | "installation">,
+  document: Pick<
+    Document,
+    "controllers" | "macros" | "installation" | "repeats" | "operational"
+  >,
 ): readonly OscLeafRow[] {
   return [
     ...flattenTree(document.controllers).flatMap((controller) =>
@@ -64,6 +100,15 @@ export function oscLeaves(
               type: "I",
               description: qualifiedName(document.macros, macro),
             },
+            ...macroRepeats(document.repeats, macro.id).map((repeat) => {
+              const value = document.operational.repeats[repeat.id] === true;
+              return {
+                path: `/repeat/${repeat.id}`,
+                type: value ? "T" : "F",
+                description: `${qualifiedName(document.macros, macro)} · ${repeat.name}`,
+                value,
+              };
+            }),
           ],
     ),
     {
@@ -138,7 +183,7 @@ export function registerTree(program: Command, cli: Cli): void {
   program
     .command("osc")
     .description(
-      "List the OSC tree a hub such as Chataigne binds to: one leaf per Controller (float 0–1, RGBA colour or string) and per Macro (impulse), each described as Group · Name. The fixed /tempo branch carries BPM, Tap, Sync, Beat and Count.",
+      "List the OSC tree a hub such as Chataigne binds to: one leaf per Controller (float 0–1, RGBA colour or string), per Macro (impulse), and per Repeat (boolean), with their qualified names. The fixed /tempo branch carries BPM, Tap, Sync, Beat and Count.",
     )
     .action(() =>
       cli.withDocument(async (client, summary) => {
@@ -159,15 +204,13 @@ export function registerTree(program: Command, cli: Cli): void {
   program
     .command("macros")
     .description(
-      "List the Macros in their Groups, with their action counts and, when not All, their Run Mode.",
+      "List the Macros in their Groups, with their action counts, Run Mode and Repeats.",
     )
     .action(() =>
       cli.withDocument(async (client, summary) => {
         const { document } = await cli.replica(client, summary.id);
-        const nodes = treeNodes(document.macros);
-        cli.print(nodes, () =>
-          formatTreeNodes(nodes, describeMacro).join("\n"),
-        );
+        const nodes = withRepeats(document, treeNodes(document.macros));
+        cli.print(nodes, () => macroLines(nodes).join("\n"));
       }),
     );
 }

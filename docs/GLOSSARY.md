@@ -11,8 +11,8 @@ terms in code, UI text, docs, and conversation.
 One complete projection setup and its configuration.
 
 An Installation owns Outputs, Output Masks, Slices, Surfaces, Surface Mappings,
-Regions, Masks, Paths, Media, Scenes, Controllers, Parameter Links, Macros, and
-Tempo.
+Regions, Masks, Paths, Media, Scenes, Controllers, Parameter Links, Macros,
+Repeats, and Tempo.
 
 ### Projector
 
@@ -561,7 +561,8 @@ play, another Macro's run. A run performs the actions its Run Mode picks, in
 list order, each seeing the effects of the ones before, best-effort: an action
 that cannot run is skipped and reported, the rest run. Each action may have a
 Chance. A Macro runs at most once per firing, however many Macros run it. Macros
-are arranged in Groups like Controllers. Macro is not a synonym for Cue.
+are arranged in Groups like Controllers. A Macro can own Repeats that run it on
+the Tempo grid. Macro is not a synonym for Cue.
 
 ### Run Mode
 
@@ -583,6 +584,18 @@ still moves on. Chance is per action; there is no Chance on a Macro.
 
 A named folder of Macros in the navigator, nested as needed. A Group only
 arranges; it has no run of its own.
+
+### Repeat
+
+Runs its Macro at every point of a grid from the Installation Tempo while
+enabled. A hub can set the switch for as long as a pad is held, or toggle it
+with each press. The `repeat/<id>/enabled` Address is show state. It starts off
+when the Installation opens and is never saved. Repeats fire early by Delay
+Compensation on a timer set for the compensated time.
+
+**Division** selects the distance between the grid's points: 1/16, 1/8, 1/4,
+1/2, 1 bar, 2 bars, 1/8T or 1/16T. The grid starts at the clock's beat index
+zero. **Off-beat** moves each point forward by half the Division.
 
 ### Cue
 
@@ -717,8 +730,8 @@ current BPM. The clock runs regardless of the playing Scene or Blackout. See
 Signed milliseconds by which the Runtime fires clock-driven events early so they
 land on the musical beat in the room. Set it to how late the room sees the
 projection. A negative value fires events late. It is saved with the
-Installation and applies only to events scheduled by Tempo. Delay Compensation
-schedules predictable events against the musical grid.
+Installation and applies to Repeats, the clock-driven events scheduled by Tempo.
+Delay Compensation schedules predictable events against the musical grid.
 
 **Elsewhere:** no direct counterpart in the QLC+ or grandMA3 output delay
 terminology.

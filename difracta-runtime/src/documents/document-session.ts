@@ -16,6 +16,13 @@ import {
   type DocumentSummary,
 } from "@difracta/protocol";
 
+/** History or document replacement can remove a Repeat that became enabled later. */
+function orphanedRepeatSwitches(document: Document): Patch[] {
+  return Object.keys(document.operational.repeats)
+    .filter((id) => document.repeats[id] === undefined)
+    .map((id) => ({ op: "remove", path: ["operational", "repeats", id] }));
+}
+
 export interface DocumentDelta {
   readonly documentId: string;
   readonly fromRevision: number;
@@ -146,8 +153,9 @@ export class DocumentSession {
   /**
    * Replaces the whole content in place, as one delta that sets every table
    * of the Document, keeping the id, the subscribers and the operational
-   * state. History is cleared. Reverting to the file as saved leaves the
-   * document clean; content that came from elsewhere leaves it `dirty`.
+   * state, dropping enabled Repeats absent from the new content. History is
+   * cleared. Reverting to the file as saved leaves the document clean; content
+   * that came from elsewhere leaves it `dirty`.
    */
   replaceDocument(
     document: Document,
@@ -161,10 +169,12 @@ export class DocumentSession {
         path: [table],
         value: document[table as keyof Document],
       }));
+    const next = { ...document, operational: this.#document.operational };
+    const removed = orphanedRepeatSwitches(next);
     this.#history = new History();
     this.#commit(
-      { ...document, operational: this.#document.operational },
-      patches,
+      applyPatches(next, removed),
+      [...patches, ...removed],
       sessionId,
     );
     this.#dirty = options.dirty ?? false;
@@ -297,9 +307,11 @@ export class DocumentSession {
         ? this.#history.undo(sessionId, global)
         : this.#history.redo(sessionId, global);
     if (!step.ok) return step;
+    const document = applyPatches(this.#document, step.patches);
+    const removed = orphanedRepeatSwitches(document);
     this.#commit(
-      applyPatches(this.#document, step.patches),
-      step.patches,
+      applyPatches(document, removed),
+      [...step.patches, ...removed],
       sessionId,
     );
     this.#changed();

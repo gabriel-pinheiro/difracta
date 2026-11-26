@@ -92,7 +92,10 @@ export function effectiveValue(
   document: Document,
   resolved: ResolvedAddress,
 ): AddressValue {
-  const authored = getAtPath(document, resolved.path) as AddressValue;
+  const stored = getAtPath(document, resolved.path);
+  const authored = (
+    resolved.sparse ? (stored ?? resolved.default) : stored
+  ) as AddressValue;
   const link = linkAt(document, resolved.address);
   if (link === undefined) return authored;
   const controller = document.controllers[link.controllerId];

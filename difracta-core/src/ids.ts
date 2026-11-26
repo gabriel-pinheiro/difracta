@@ -18,6 +18,7 @@ export type LayerId = Id<"layer">;
 export type ControllerId = Id<"controller">;
 export type LinkId = Id<"link">;
 export type MacroId = Id<"macro">;
+export type RepeatId = Id<"repeat">;
 export type ShareId = Id<"share">;
 export type SessionId = Id<"session">;
 export type DocumentId = Id<"document">;

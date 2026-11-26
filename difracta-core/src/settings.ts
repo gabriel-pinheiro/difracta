@@ -17,6 +17,11 @@ export const settings = {
     beatsPerBar: 4,
     beatPulseFraction: 0.15,
   },
+  repeat: {
+    defaultDivision: "1/4",
+    /** How late a timer can wake before its grid point is missed. */
+    maxLatenessMs: 12.5,
+  },
   runtime: {
     host: "0.0.0.0",
     port: 4800,

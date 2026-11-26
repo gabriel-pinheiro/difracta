@@ -110,7 +110,10 @@ export class TempoClock {
     const origin = this.beatTime(0) - compensationMs;
     const index = Math.floor((at - origin) / interval);
     const candidate = origin + index * interval;
-    return candidate > at ? candidate : origin + (index + 1) * interval;
+    if (candidate > at) return candidate;
+    const following = origin + (index + 1) * interval;
+    // At a fractional grid point the quotient can round just below its index.
+    return following > at ? following : origin + (index + 2) * interval;
   }
 
   #beatsSinceAnchor(at: number): number {

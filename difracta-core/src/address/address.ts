@@ -71,12 +71,20 @@ export interface ResolvedAddress {
   readonly multiline?: boolean;
   /** A value written only through performance, without authoring or Links. */
   readonly performanceOnly?: boolean;
+  /** When a missing property represents its default value. */
+  readonly sparse?: boolean;
 }
 
 /** What resolving needs from a Document: the tables that own Addresses. */
 export type AddressSource = Pick<
   Document,
-  "layers" | "surfaces" | "controllers" | "scenes" | "macros" | "shares"
+  | "layers"
+  | "surfaces"
+  | "controllers"
+  | "scenes"
+  | "macros"
+  | "shares"
+  | "repeats"
 >;
 
 /** A source with nothing but the given entities, for resolving one entity's own Addresses. */
@@ -87,6 +95,7 @@ export function addressSource(partial: Partial<AddressSource>): AddressSource {
     controllers: {},
     scenes: {},
     macros: {},
+    repeats: {},
     shares: {},
     ...partial,
   };
@@ -177,6 +186,26 @@ const patterns: readonly AddressPattern[] = [
     list: () => [[]],
   },
   ...tempoPatterns,
+  {
+    pattern: ["repeat", "*", "enabled"],
+    resolve: (document, _catalog, [id = ""]) => {
+      const repeat = document.repeats[id];
+      if (repeat === undefined) return undefined;
+      return {
+        label: "Enabled",
+        owner: [document.macros[repeat.macroId]?.name, repeat.name]
+          .filter(Boolean)
+          .join(" · "),
+        path: ["operational", "repeats", id],
+        type: "boolean",
+        default: false,
+        performanceOnly: true,
+        sparse: true,
+      };
+    },
+    list: (document) =>
+      orderedEntries(document.repeats).map((repeat) => [repeat.id]),
+  },
   {
     pattern: ["scene", "*", "play"],
     resolve: (document, _catalog, [id = ""]) => {

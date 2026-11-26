@@ -34,6 +34,11 @@ import { macroCreate } from "./macro.create.ts";
 import { macroDuplicate } from "./macro.duplicate.ts";
 import { macroModeSet } from "./macro.mode.set.ts";
 import { macroMove } from "./macro.move.ts";
+import { repeatCreate } from "./repeat.create.ts";
+import { repeatUpdate } from "./repeat.update.ts";
+import { repeatRename } from "./repeat.rename.ts";
+import { repeatMove } from "./repeat.move.ts";
+import { repeatRemove } from "./repeat.remove.ts";
 import { macroRemove } from "./macro.remove.ts";
 import { macroRename } from "./macro.rename.ts";
 import { macroUngroup } from "./macro.ungroup.ts";
@@ -193,6 +198,11 @@ export const builtInCommands: readonly CommandDefinition<never>[] = [
   macroUngroup,
   macroDuplicate,
   macroModeSet,
+  repeatCreate,
+  repeatUpdate,
+  repeatRename,
+  repeatMove,
+  repeatRemove,
   macroRemove,
   macroActionsAdd,
   macroActionUpdate,

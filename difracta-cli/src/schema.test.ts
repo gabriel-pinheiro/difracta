@@ -22,6 +22,12 @@ describe("formatSchema", () => {
     ]);
   });
 
+  it("shows the Repeat Division as optional with a quarter-note default", () => {
+    expect(
+      fields("repeat.create").find((line) => line.startsWith("division")),
+    ).toMatch(/^division .*\(default "1\/4"\)$/u);
+  });
+
   it("names colours and ranges, and lists the alternatives an array of actions takes", () => {
     const lines = fields("macro.actions.add");
     expect(lines[0]).toBe("macroId*  string");

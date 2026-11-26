@@ -1,15 +1,19 @@
 import type { DocumentView } from "@difracta/client";
 import {
   generateId,
-  MACRO_KINDS,
   childMacros,
   type Macro,
   type MacroKind,
   type Table,
 } from "@difracta/core";
+import { Repeat } from "lucide-react";
 import { useState } from "react";
 
 import { NameDialog, type NameRequest } from "@/components/name-dialog";
+import {
+  RepeatMacroDialog,
+  useCreateRepeat,
+} from "@/entities/repeat/repeat-create";
 import { useCommand, useDocumentPath } from "@/lib/client";
 import type { CreateItem } from "@/navigator/navigator-row";
 import { NavigatorSection } from "@/navigator/navigator-section";
@@ -30,6 +34,8 @@ export function MacrosSection({ view }: { readonly view: DocumentView }) {
   const table = useDocumentPath<Table<Macro>>(view, ["macros"]);
   const macros = table ?? {};
   const [naming, setNaming] = useState<NameRequest | undefined>(undefined);
+  const repeats = useCreateRepeat(view);
+  const [pickingMacro, setPickingMacro] = useState(false);
   const roots = childMacros(macros, null);
   // The default open state depends on the Installation, so wait for it.
   if (table === undefined) return null;
@@ -50,18 +56,24 @@ export function MacrosSection({ view }: { readonly view: DocumentView }) {
     });
   }
 
-  const createItems = (parentId: string | null): readonly CreateItem[] =>
-    MACRO_KINDS.map((kind) => ({
+  function createItems(parentId: string | null): readonly CreateItem[] {
+    const macroItem = (kind: MacroKind): CreateItem => ({
       label: macroKindLabels[kind],
       icon: macroIcons[kind],
       onSelect: () => requestCreate(kind, parentId),
-    }));
+    });
+    return [
+      macroItem("macro"),
+      { label: "Repeat", icon: Repeat, onSelect: () => setPickingMacro(true) },
+      macroItem("group"),
+    ];
+  }
 
   return (
     <>
       <NavigatorSection
         storageKey="macro"
-        holds={["macro"]}
+        holds={["macro", "repeat"]}
         label="Macros"
         defaultExpanded={roots.length === 0}
         empty={roots.length === 0 ? "No Macros yet." : undefined}
@@ -72,8 +84,17 @@ export function MacrosSection({ view }: { readonly view: DocumentView }) {
           parentId={null}
           depth={1}
           createItems={createItems}
+          addRepeat={repeats.create}
         />
       </NavigatorSection>
+      {pickingMacro && (
+        <RepeatMacroDialog
+          view={view}
+          onClose={() => setPickingMacro(false)}
+          onPick={(macroId) => repeats.create(macroId)}
+        />
+      )}
+      {repeats.dialog}
       <NameDialog request={naming} onClose={() => setNaming(undefined)} />
     </>
   );

@@ -9,6 +9,7 @@ import { Play, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { RepeatList } from "@/entities/repeat/repeat-list";
 import { InspectorHeading } from "@/inspector/fields/inspector-heading";
 import { InspectorSection } from "@/inspector/fields/inspector-section";
 import { NameField } from "@/inspector/fields/name-field";
@@ -176,6 +177,7 @@ export function MacroInspector({
           )}
         </InspectorSection>
       )}
+      {macro.kind === "macro" && <RepeatList view={view} macroId={macro.id} />}
       {picking && macro.kind === "macro" && (
         <ActionPicker
           view={view}

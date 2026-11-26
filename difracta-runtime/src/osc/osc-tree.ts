@@ -1,5 +1,6 @@
 import {
   flattenTree,
+  macroRepeats,
   qualifiedName,
   type Color,
   type Controller,
@@ -11,11 +12,11 @@ import { TEMPO_LEAVES, tempoLeaves, type TempoLeafName } from "./tempo-osc.ts";
 
 /**
  * The OSCQuery tree: what Chataigne browses and maps. It has one
- * leaf per Controller and per Macro, each named by its id so a rename or a
+ * leaf per Controller, Macro and Repeat, each named by its id so a rename or a
  * move into a Group never breaks a mapping; the name, with its Group, is
  * the node's DESCRIPTION. A Number Controller is a float with its range, a
  * Color Controller an RGBA color, a Text Controller a string, a Macro an
- * impulse. Groups are not nodes.
+ * impulse and a Repeat a boolean switch. Groups are not nodes.
  * The fixed Tempo branch carries its controls and musical feedback.
  */
 export interface OscNode {
@@ -43,7 +44,7 @@ export const OSC_ATTRIBUTES = new Set([
 
 export type OscTarget =
   | { readonly kind: "controller"; readonly id: string }
-  | { readonly kind: "macro"; readonly id: string }
+  | { readonly kind: "macro" | "repeat"; readonly id: string }
   | { readonly kind: "tempo"; readonly id: TempoLeafName };
 
 export function oscPathOf(target: OscTarget): string {
@@ -54,10 +55,14 @@ export function oscPathOf(target: OscTarget): string {
 export function targetOf(address: string): OscTarget | undefined {
   const tempo = TEMPO_LEAVES.find((id) => address === `/tempo/${id}`);
   if (tempo !== undefined) return { kind: "tempo", id: tempo };
-  const match = /^\/(controller|macro)\/([A-Za-z0-9_.-]+)$/.exec(address);
+  const match = /^\/(controller|macro|repeat)\/([A-Za-z0-9_.-]+)$/.exec(
+    address,
+  );
   if (match === null) return undefined;
-  const [, kind = "", id = ""] = match;
-  return kind === "controller" ? { kind, id } : { kind: "macro", id };
+  const [, kind, id = ""] = match;
+  if (kind === "controller" || kind === "macro" || kind === "repeat")
+    return { kind, id };
+  return undefined;
 }
 
 function colorHex(color: Color): string {
@@ -163,6 +168,22 @@ export function leavesOf(document: Document | undefined): readonly OscLeaf[] {
         TYPE: "I",
       },
     });
+    for (const repeat of macroRepeats(document.repeats, macro.id)) {
+      const target: OscTarget = { kind: "repeat", id: repeat.id };
+      const path = oscPathOf(target);
+      const enabled = document.operational.repeats[repeat.id] === true;
+      leaves.push({
+        path,
+        target,
+        node: {
+          FULL_PATH: path,
+          DESCRIPTION: `${qualifiedName(document.macros, macro)} · ${repeat.name}`,
+          ACCESS: 3,
+          TYPE: enabled ? "T" : "F",
+          VALUE: [enabled],
+        },
+      });
+    }
   }
   return [...leaves, ...tempoLeaves(document)];
 }
@@ -174,6 +195,7 @@ export function buildTree(
   const branches: Record<OscTarget["kind"], Record<string, OscNode>> = {
     controller: {},
     macro: {},
+    repeat: {},
     tempo: {},
   };
   for (const leaf of leaves)
@@ -194,6 +216,12 @@ export function buildTree(
         DESCRIPTION: "Macros",
         ACCESS: 0,
         CONTENTS: branches.macro,
+      },
+      repeat: {
+        FULL_PATH: "/repeat",
+        DESCRIPTION: "Repeats",
+        ACCESS: 0,
+        CONTENTS: branches.repeat,
       },
       tempo: {
         FULL_PATH: "/tempo",

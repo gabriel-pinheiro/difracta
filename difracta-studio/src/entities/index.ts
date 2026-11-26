@@ -8,6 +8,7 @@ import { controllerEntity } from "./controller/controller-entity";
 import { entryEntity } from "./entry/entry-entity";
 import { layerEntity } from "./layer/layer-entity";
 import { macroEntity } from "./macro/macro-entity";
+import { repeatEntity } from "./repeat/repeat-entity";
 import { maskEntity } from "./mask/mask-entity";
 import { outputEntity } from "./output/output-entity";
 import { outputMaskEntity } from "./output-mask/output-mask-entity";
@@ -75,6 +76,7 @@ export const entities = {
   layer: layerEntity,
   controller: controllerEntity,
   macro: macroEntity,
+  repeat: repeatEntity,
 } as const satisfies Record<string, EntityModule>;
 
 export type EntityKind = keyof typeof entities;
