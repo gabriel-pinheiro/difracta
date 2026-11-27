@@ -1,3 +1,5 @@
+export type { MusicalTime } from "./sdk/musical-time.ts";
+
 export {
   createCompositor,
   type Compositor,

@@ -4,6 +4,7 @@ import {
   type Compositor,
   type CompositorOptions,
   type FrameReport,
+  type MusicalTime,
   type PacksView,
   type RenderIssue,
 } from "@difracta/render";
@@ -82,7 +83,14 @@ export class FrameCanvas {
     issues: [],
   };
 
-  constructor(canvas: HTMLCanvasElement, options: CompositorOptions) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    options: CompositorOptions,
+    readonly musicalTime?: (
+      now: number,
+      tempo: Document["installation"]["tempo"],
+    ) => MusicalTime | undefined,
+  ) {
     this.#canvas = canvas;
     this.#compositor = createCompositor(canvas, builtInCatalog, options);
   }
@@ -208,6 +216,7 @@ export class FrameCanvas {
       width,
       height,
       now,
+      this.musicalTime?.(performance.now(), this.#document.installation.tempo),
     );
     this.#lastReport = report;
     this.#renderedPerFrame = smooth(

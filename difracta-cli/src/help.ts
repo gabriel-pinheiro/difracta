@@ -72,8 +72,8 @@ Working from a shell
              is live status: a reference into a Pack the machine lacks reads
              as missing and the Layer waits. An entry with a steady pulse has
              beats, how many it lasts, from which its tempo follows; Video's
-             Sync to Tempo plays such a clip at the Tempo it is given and
-             chases the beat Cue.
+             Sync to Tempo plays such a clip at the Installation BPM on
+             Outputs and aligns loops to the Installation's grid.
              A video plays from its original file or from a proxy, a
              smaller copy the runtime bakes: 480 rows for every video, and
              720, 1080, 1440 or 2160 when something plays it at that size.

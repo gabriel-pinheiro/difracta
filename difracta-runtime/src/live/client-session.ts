@@ -36,7 +36,7 @@ export class ClientSession {
   readonly #socket: WebSocket;
   /** The id live patches go out under: the document the server listens to. */
   readonly #attachedId: () => string | undefined;
-  readonly #sampleTempo: () => TempoLive | null;
+  readonly #sampleTempo: (includeTimestamp: boolean) => TempoLive | null;
   #pendingTempo = false;
   #pendingDeltas: DocumentDelta[] = [];
   #pendingLive: Patch[] = [];
@@ -47,7 +47,7 @@ export class ClientSession {
     socket: WebSocket,
     documents: DocumentsMode,
     attachedId: () => string | undefined,
-    sampleTempo: () => TempoLive | null,
+    sampleTempo: (includeTimestamp: boolean) => TempoLive | null,
   ) {
     this.#socket = socket;
     this.documents = documents;
@@ -57,6 +57,10 @@ export class ClientSession {
 
   get identified(): boolean {
     return this.kind !== undefined;
+  }
+
+  sampleTempo(): TempoLive | null {
+    return this.#sampleTempo(this.kind === "output");
   }
 
   send(message: ServerMessage): void {
@@ -152,7 +156,7 @@ export class ClientSession {
       attachedId !== undefined &&
       liveSectionWanted(this.subscriptions.get(attachedId)?.live, "tempo")
     ) {
-      live.push({ op: "set", path: ["tempo"], value: this.#sampleTempo() });
+      live.push({ op: "set", path: ["tempo"], value: this.sampleTempo() });
     }
     this.#pendingTempo = false;
     if (live.length > 0 && attachedId !== undefined) {

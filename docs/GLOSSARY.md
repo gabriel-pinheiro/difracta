@@ -496,14 +496,15 @@ Parameter is `""`, or while the entry is missing.
 
 The built-in shader Visual that plays a video entry of a Pack on its Target,
 muted, with the same Fit and Tint, Autoplay, Loop, Speed (the playback rate) and
-Hide on Stop, and the Cues Play, Pause and Stop. Its transport is stopped,
-paused or playing: Play from stopped starts at the first frame, from paused
-resumes, from playing restarts; Pause holds the frame; Stop returns to the first
-frame, as does ending without Loop. Every Layer on every Output plays its own
-copy of the file on the browser's clock, and a hidden Layer pauses it. A stopped
-Layer holds no video player, and Play takes the one the Output keeps ready for
-the entry; Keep Warm has the Layer hold its own while stopped. Resolution says
-which of the entry's files it plays, the original or a proxy.
+Hide on Stop, and the Cues Play, Pause and Stop. With Sync to Tempo and Beats,
+an Output plays the clip at the Installation's BPM with Speed snapped to powers
+of two. A synced loop joins the full quarter-note grid when it starts or comes
+back from opacity zero, then corrects phase by varying its playback rate. Play
+leaves a running synced loop playing. Pause holds the frame and Play resumes
+from it. Stop returns to the first frame, as does ending without Loop. Every
+Layer on every Output plays its own copy of the file. A stopped Layer releases
+its player unless Keep Warm holds it for the next Play. Resolution chooses the
+original or a proxy. Studio Preview uses ordinary Speed.
 
 ### Live
 
@@ -727,11 +728,10 @@ Scene or Blackout. See [Tempo](ARCHITECTURE.md#tempo).
 
 ### Delay Compensation
 
-Signed milliseconds by which the Runtime fires clock-driven events early so they
-land on the musical beat in the room. Set it to how late the room sees the
-projection. A negative value fires events late. It is saved with the
-Installation and applies to Repeats, the clock-driven events scheduled by Tempo.
-Delay Compensation schedules predictable events against the musical grid.
+A signed offset in milliseconds from the musical grid. Set it to how late the
+room sees the projection. Positive values fire Repeats early and make synced
+Video loops look ahead. Negative values fire Repeats late and make synced Video
+loops look behind. Delay Compensation is saved with the Installation.
 
 **Elsewhere:** no direct counterpart in the QLC+ or grandMA3 output delay
 terminology.

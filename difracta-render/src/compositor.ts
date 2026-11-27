@@ -22,6 +22,7 @@ import {
 import { frameIssues } from "./issues.ts";
 import { drawShader, drawTexture, plannedMedia } from "./layer-composite.ts";
 import { LayerChain, targetBufferSize } from "./layer-chain.ts";
+import type { MusicalTime } from "./sdk/musical-time.ts";
 import { LayerPlayers } from "./layer-players.ts";
 import { MaskTextures } from "./masks.ts";
 import { cutFrame, OutputMaskTexture } from "./output-masks.ts";
@@ -56,6 +57,7 @@ export interface Compositor {
     width: number,
     height: number,
     now: number,
+    musicalTime?: MusicalTime,
   ): FrameReport;
   /** Delivers a Cue fired on a Layer to that Layer's Visual instance. */
   trigger(layerId: string, key: string): void;
@@ -212,6 +214,7 @@ class WebGLCompositor implements Compositor {
     width: number,
     height: number,
     now: number,
+    musicalTime?: MusicalTime,
   ): FrameReport {
     if (this.#lost)
       return {
@@ -261,6 +264,7 @@ class WebGLCompositor implements Compositor {
       dt,
       frameWidth,
       frameHeight,
+      musicalTime,
     );
     resources.media.retain(step.textures);
     this.#text.retain(step.textures);

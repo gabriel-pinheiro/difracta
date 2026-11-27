@@ -807,12 +807,13 @@ they could not notice, so the runtime sends each of them a new `snapshot`.
   document. `live` is `true` for all of it or a list of its sections
   (`LIVE_SECTIONS`: `osc`, `outputs`, `displayHosts`, `packs`, `shares`,
   `tempo`); the snapshot carries the sections asked for and only their patches
-  follow (`liveStateFor`, `liveSectionWanted`). An Output page asks for
-  `["packs"]` alone: the Packs say which entries its Layers can load, and an
-  edit to an entry's beats reaches a playing clip through them; it never pays
-  for telemetry, Display Hosts or Tempo phase. The `tempo` section carries BPM,
-  `nextBeatInMs`, `nextBeatIndex` and `nextCount`. The Runtime samples the clock
-  at send time, and clients record when the sample arrived.
+  follow (`liveStateFor`, `liveSectionWanted`). Output asks for `packs` and
+  `tempo`. Packs describe the entries its Layers can load, including live edits
+  to Beats. Tempo carries BPM and the next beat's index, bar count and
+  countdown. Studio anchors its feedback on the countdown at receipt. For Output
+  connections, Tempo also carries the next beat's timestamp in runtime monotonic
+  milliseconds. Output measures the clock offset to render the Installation's
+  phase between messages.
 - `attach` declares the connection an Output page showing one Output; the
   runtime keeps an **Output Session** per attached connection. `telemetry`
   reports frame interval, render work, resolution, pixel ratio and workload
@@ -1207,12 +1208,12 @@ never saved. The clock keeps running through Scene changes and Blackout.
   to the saved part (an OSC Controller move included) they mark the Installation
   dirty, so autosave keeps the tempo and the next save writes it.
 
-**Delay Compensation** is how early scheduled tempo events fire. Set it to how
-late the room sees the projection so predictable events land on the musical beat
-in the room. A negative value fires them late. Manual input fires when it
-arrives, and beat feedback follows the musical grid. Both bypass Delay
-Compensation. The Runtime calculates compensated fire times for subdivisions and
-multiples of a beat.
+**Delay Compensation** shifts predictable output against the musical grid.
+Positive values fire Repeat events early and make synced Video loops look ahead
+by the same amount. Negative values fire those events late and make loops look
+behind. Set it to how late the room sees the projection. Manual input fires when
+it arrives, and beat feedback follows the uncompensated grid. The Runtime
+calculates compensated fire times for subdivisions and multiples of a beat.
 
 OSCQuery exposes read/write `/tempo/bpm`, impulses `/tempo/tap` and
 `/tempo/resync`, and read-only `/tempo/beat` and `/tempo/count`. Count is 1
@@ -1226,6 +1227,16 @@ the next beat, and next count. The Runtime sends a fresh sample on Tap, Resync,
 BPM change and once per bar. The status dot flashes brighter on beat 1. Click
 the readout or dot to tap, or open the Installation inspector to set BPM, Tap,
 Resync or adjust Delay Compensation.
+
+Output reconstructs the fractional quarter-note index from the timestamped grid,
+the measured runtime clock offset and Delay Compensation. It probes
+`tempo.clock` over its existing live socket on attach and periodically. The
+client pairs the runtime's handling timestamps with its local send and receive
+times, rejecting long round trips and preferring the shortest recent sample. A
+disconnect invalidates the estimate and the grid until the next connection and
+snapshot. Replacing the Installation takes the new snapshot's grid. The renderer
+receives only BPM and the compensated fractional index (or no phase while a
+reliable estimate is unavailable).
 
 From a shell, use `difracta tempo` to read BPM, Delay Compensation and the
 current beat count. Use `difracta tempo <bpm>`, `difracta tempo tap`,
@@ -2404,10 +2415,10 @@ too, and a fragment already gets `u_resolution` to do the same.
 The one rule of the SDK is that a Visual **integrates, it never samples**:
 anything time-derived (a phase, a position, a clock) lives in the instance and
 advances by `dt` times the current rate, so changing Swim Speed only changes
-what happens next. The one exception is a video element, whose clock is the
-browser's: the Video Visual steers it (play, pause, rewind, rate) and reports a
-change when a frame was presented, and Outputs playing the same clip are allowed
-to drift. A Parameter that is not integrated (a color, a size) is read from
+what happens next. A video element advances on the browser's clock. Video steers
+its transport and reports a change when a frame was presented. A Visual can read
+the Installation's musical phase from `frame.musicalTime`. The usual `dt` is
+unchanged. A Parameter that is not integrated (a color, a size) is read from
 `frame.params` every frame and applies at once. Counts go through `fit`, which
 grows or shrinks an entity list at its end, so the entities already on screen
 stay where they are. `smooth` eases a value toward a target at a rate per second
@@ -2432,9 +2443,9 @@ completing a Layer's values with the schema defaults, detecting changes,
 clamping time, clearing the canvas around `render`, and creating or disposing
 the instance. It also tells the instance `hidden()` once when its Layer goes to
 opacity zero and `shown()` before the first update after, which is how Video
-pauses a faded-out clip and resumes it. An Output's size or Render Scale change
-disposes and recreates instances; a Visual that wants to keep its state across
-that can implement `resize`, none does yet.
+pauses a faded-out clip and resumes it or rejoins the grid. An Output's size or
+Render Scale change disposes and recreates instances; a Visual that wants to
+keep its state across that can implement `resize`, none does yet.
 
 **Why stateful instances and no absolute time:** a frame that is a function of
 elapsed time and Parameters is discontinuous in the Parameters, so every speed,
@@ -2505,31 +2516,36 @@ Parameters' ranges:** two Layers cut two parts of one screen, a Macro moves a
 crop like any Address, and a range that kept Left and Right from meeting would
 forbid cutting a corner out.
 
-Video follows a tempo through the entry's Beats (`media.beats(id)` in the
-context, read from the sources the `packs` live state made on every call, so an
-edit reaches a clip that is playing without a reload). With Sync to Tempo on,
-the rate is Tempo over the clip's own tempo, `beats × 60 / duration`, times
-Speed read as the nearest power of two; an entry without Beats, or a playback
-whose length the element does not know yet, plays at Speed. The Beat Cue says a
-beat of the song is now: the instance reads the playback's position, takes the
-distance to the nearest line of a grid of song beats in clip time starting at
-the First Beat, and owes it. Each update bends the rate toward paying that over
-`settings.media.video.sync.chaseSeconds`, by `maxBend` at most and in steps of
-`bendStep`, and takes what the bend paid during `dt` off what is owed; within
-`lockedWithin` nothing is owed and the rate is the tempo's. A new Beat Cue
-replaces what was left with a fresh measure. The arithmetic is
-`visuals/video-sync.ts`, pure and tested without a video.
+On Outputs, Video's Sync to Tempo uses the entry's Beats and First Beat
+(`media.beats(id)`, read from Packs each frame) and the Installation BPM. The
+browser rate is Installation BPM over the clip's exact BPM
+(`beats × 60 / duration`), times Speed snapped to ×¼, ×½, ×1, ×2 or ×4. Entries
+without Beats and Studio Preview use ordinary Speed.
 
-**Why Beats and not a BPM:** a loop is a whole number of beats long, and its
-tempo, 135.2 for 16 beats in 213 frames, is a rounding that would drift. **Why
-Tempo as a Parameter and not measured between Beat Cues:** an instance made a
-moment ago, as every press of a held pad makes one, has the tempo from its first
-frame, and the jitter of a Cue's journey reaches the phase only. **Why bend and
-never seek:** a seek is a visible jump and a decode from the last keyframe; a
-rate a tenth off is neither. **Why Speed snaps:** at ×¾ no pulse stays on a
-beat, so there would be nothing to chase. **Why per instance:** the clock is the
-video element's, so the position is the instance's to read; what it cannot do,
-start in phase, belongs to a clock the Installation would hold.
+For a synced loop, the target position is First Beat plus the compensated
+fractional beat index times the clip's seconds per beat and snapped Speed,
+wrapped around the full clip. Index zero comes from open or Resync. A loop seeks
+to this position when starting from stopped, when Autoplay starts a Layer, or
+when a playing Layer comes back from opacity zero. It stays blank while waiting
+for phase, metadata or the decoded seek frame. If decoding leaves that frame
+outside the startup tolerance, the loop stays blank and seeks again, allowing
+for the elapsed decode time. After startup, it uses the shortest wrapped
+distance to the target and bends the base rate by up to 10% without a phase
+seek. Tap, Resync, BPM, Delay Compensation, Speed changes and enabling Sync on a
+visible loop all feed that same calculation. If the clock estimate expires, a
+visible loop runs at the base rate until it can chase again. Each Output decodes
+locally, so their displayed frames can differ.
+
+Play leaves an already running synced loop playing. Pause holds its frame and
+Play resumes there with rate correction. Stop then Play joins the grid again.
+Loop off plays from the beginning at the BPM-matched rate and restarts on Play
+while running. A BPM change adjusts its rate and a same-BPM Resync does not
+affect it.
+
+When loading an older Installation, the Runtime removes Video's retired Tempo
+Parameter values and Links and Macro actions targeting the old Tempo Parameter
+or Beat Cue. Controller and Macro definitions and the other addresses and IDs
+are kept.
 
 Text is drawn by shader Visuals through `text` in their context (`sdk/text.ts`),
 the engine's `TextRasters` (`text-rasters.ts`) over a `FontLoader`

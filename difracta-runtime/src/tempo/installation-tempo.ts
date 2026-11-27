@@ -41,7 +41,7 @@ export class InstallationTempo {
     clearTimeout(this.#timer);
   }
 
-  live(): TempoLive | null {
+  live(includeTimestamp = true): TempoLive | null {
     if (this.#clock === undefined) return null;
     const now = this.now();
     const next = this.#clock.nextBeat(now);
@@ -50,6 +50,7 @@ export class InstallationTempo {
       nextBeatInMs: next.time - now,
       nextCount: next.count,
       nextBeatIndex: next.index,
+      ...(includeTimestamp ? { nextBeatAtMs: next.time } : {}),
     };
   }
 

@@ -7,7 +7,7 @@ export const installationTempoCompensation = defineCommand({
   name: "installation.tempo.compensation",
   kind: "authoring",
   description:
-    "Set Delay Compensation in milliseconds. Positive fires tempo events early; negative fires them late.",
+    "Set Delay Compensation in milliseconds. Positive moves Repeats and synced Video loops ahead of the beat. Negative moves them behind.",
   payload: z.object({ ms: DelayCompensationSchema }).strict(),
   label: () => "Change Delay Compensation",
   coalesceKey: () => "installation.tempo.compensation",

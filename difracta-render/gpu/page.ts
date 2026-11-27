@@ -1,4 +1,4 @@
-import type { Document } from "@difracta/core";
+import type { Document, MediaBeats } from "@difracta/core";
 
 import {
   createCompositor,
@@ -6,6 +6,7 @@ import {
   fakePacks,
   loopbackShares,
   type FrameReport,
+  type MusicalTime,
 } from "../src/index.ts";
 import { testCatalog } from "./test-catalog.ts";
 
@@ -69,6 +70,11 @@ async function shareOf(url: string): Promise<{
 /** How long a paced render may wait for a Layer to draw past its frames. */
 const MEDIA_WAIT_MS = 10_000;
 
+export interface VideoTiming {
+  readonly musicalTime: MusicalTime;
+  readonly beats: Readonly<Record<string, MediaBeats>>;
+}
+
 const nextFrame = (): Promise<number> =>
   new Promise((resolve) => requestAnimationFrame(resolve));
 
@@ -81,6 +87,7 @@ export async function render(
   media?: Readonly<Record<string, string>>,
   fonts?: Readonly<Record<string, string>>,
   shares?: Readonly<Record<string, string>>,
+  videoTiming?: VideoTiming,
 ): Promise<RenderedFrames> {
   const canvas = window.document.createElement("canvas");
   canvas.width = width;
@@ -109,6 +116,7 @@ export async function render(
           return type === undefined ? [] : [[reference, type] as const];
         }),
       ),
+      videoTiming?.beats,
     ),
   );
   const reports: FrameReport[] = [];
@@ -130,6 +138,7 @@ export async function render(
       width,
       height,
       now,
+      videoTiming?.musicalTime,
     );
     reports.push(report);
     drawn ||= report.shaders.rendered > 0 || report.layers.rendered > 0;

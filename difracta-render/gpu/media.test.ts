@@ -118,6 +118,31 @@ describe("Video pixels", () => {
     expect(frame.report.issues).toEqual([]);
   });
 
+  it("starts a cold synced loop on the grid's decoded frame", async () => {
+    const stage = new Stage().surface("wall").visual("video", "wall", "video", {
+      params: { media: "sample/clip", sync: true },
+    });
+    const frame = await renderer().render(
+      stage.document(),
+      128,
+      72,
+      1,
+      media,
+      undefined,
+      undefined,
+      {
+        beats: { "sample/clip": { beats: 4, firstBeat: 0.125 } },
+        musicalTime: { bpm: 120, beat: 2.75 },
+      },
+    );
+    expect(frame.reports[0]?.shaders.rendered).toBe(0);
+    expect(frame.report.shaders.rendered).toBe(1);
+    expect(frame.report.issues).toEqual([]);
+    // The square crossed from x=8 to x=68 at the 1.5-second start.
+    expectColor(pixel(frame, 80, 36), WHITE, 24);
+    expectColor(pixel(frame, 24, 36), BLACK, 24);
+  });
+
   it("is dark while stopped with Hide on Stop", async () => {
     const stage = new Stage().surface("wall").visual("video", "wall", "video", {
       params: { media: "sample/clip", autoplay: false },

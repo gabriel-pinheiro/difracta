@@ -127,12 +127,14 @@ export const OscLiveSchema = z
   .strict();
 export type OscLive = z.infer<typeof OscLiveSchema>;
 
-/** A Tempo phase sample: the next beat's offset from this message, on the musical grid. */
+/** The next musical beat, timestamped on the runtime clock and relative to send time. */
 export const TempoLiveSchema = z
   .object({
     bpm: z.number().min(settings.tempo.minBpm).max(settings.tempo.maxBpm),
     nextBeatInMs: z.number().nonnegative(),
     nextBeatIndex: z.number().int(),
+    /** Runtime monotonic milliseconds. Older runtimes only send the countdown. */
+    nextBeatAtMs: z.number().optional(),
     nextCount: z.number().int().min(1).max(settings.tempo.beatsPerBar),
   })
   .strict();
@@ -141,7 +143,7 @@ export type TempoLive = z.infer<typeof TempoLiveSchema>;
 /**
  * The sections of the live state. A subscriber asks for all of them
  * (`live: true`) or names the ones it reads: an Output page asks for
- * `packs` alone, so it never pays for telemetry or Display Hosts.
+ * `packs` and `tempo`, so it never pays for telemetry or Display Hosts.
  */
 export const LIVE_SECTIONS = [
   "osc",

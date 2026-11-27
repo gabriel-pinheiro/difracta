@@ -2,6 +2,7 @@ import { sameAddressValue, type ParameterValues } from "@difracta/core";
 
 import { disposeQuietly, toError } from "./failure.ts";
 import { NO_MEDIA, type MediaContext } from "./media.ts";
+import type { MusicalTime } from "./musical-time.ts";
 import { resolveParameters } from "./parameters.ts";
 import { pathTracker, type PathShapes } from "./path.ts";
 import { createRandom } from "./random.ts";
@@ -22,7 +23,12 @@ import {
  * the failure, so the Output can report it and draw the other Layers.
  */
 export interface VisualPlayer {
-  frame(dt: number, values: ParameterValues, paths?: PathShapes): FrameResult;
+  frame(
+    dt: number,
+    values: ParameterValues,
+    paths?: PathShapes,
+    musicalTime?: MusicalTime,
+  ): FrameResult;
   /** Delivers a fired Cue to the instance, once there is one. */
   cue(key: string): void;
   /** The Layer is at opacity zero: no frames until it shows again, which the next `frame` says. */
@@ -70,7 +76,7 @@ export function createVisualPlayer(
     return { rendered: false, blank: true, failure };
   };
   return {
-    frame(dt, values, shapes = {}) {
+    frame(dt, values, shapes = {}, musicalTime) {
       if (failure !== undefined)
         return { rendered: false, blank: true, failure };
       const params = resolveParameters(visual.parameters, values);
@@ -99,6 +105,7 @@ export function createVisualPlayer(
         const report =
           instance.update({
             dt: Math.min(MAX_FRAME_SECONDS, Math.max(0, dt)),
+            musicalTime,
             params,
             paths,
             width,

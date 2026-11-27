@@ -6,7 +6,7 @@ import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll } from "vitest";
 
 import type { FrameReport } from "../src/index.ts";
-import type { RenderedFrames } from "./page.ts";
+import type { RenderedFrames, VideoTiming } from "./page.ts";
 import { OUTPUT } from "./fixtures.ts";
 
 /**
@@ -44,6 +44,7 @@ export interface Renderer {
     media?: Readonly<Record<string, string>>,
     fonts?: Readonly<Record<string, string>>,
     shares?: Readonly<Record<string, string>>,
+    videoTiming?: VideoTiming,
   ): Promise<Frame>;
   close(): Promise<void>;
 }
@@ -88,7 +89,16 @@ export async function launchRenderer(): Promise<Renderer> {
   await page.goto(ORIGIN);
   await page.addScriptTag({ content: await bundle() });
   return {
-    async render(document, width, height, frames = 1, media, fonts, shares) {
+    async render(
+      document,
+      width,
+      height,
+      frames = 1,
+      media,
+      fonts,
+      shares,
+      videoTiming,
+    ) {
       const result: RenderedFrames = await page.evaluate(
         (options) =>
           window.render(
@@ -100,6 +110,7 @@ export async function launchRenderer(): Promise<Renderer> {
             options.media,
             options.fonts,
             options.shares,
+            options.videoTiming,
           ),
         {
           document,
@@ -110,6 +121,7 @@ export async function launchRenderer(): Promise<Renderer> {
           media,
           fonts,
           shares,
+          videoTiming,
         },
       );
       if (escaped.length > 0) {

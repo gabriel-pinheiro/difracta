@@ -53,6 +53,8 @@ export const RuntimeRequestSchemas = {
   "documents.close": z
     .object({ documentId: z.string().min(1), discard: z.boolean().optional() })
     .strict(),
+  /** Sample the runtime's monotonic clock for an Output. */
+  "tempo.clock": z.object({}).strict(),
   /** The Visual and Filter definitions this runtime renders and its Bundled Fonts, metadata only. */
   "catalog.list": z.object({}).strict(),
   /** The connected Display Hosts, as in the live state, oldest connection first. */
@@ -149,6 +151,10 @@ export const RuntimeRequestSchemas = {
     })
     .strict(),
 } as const;
+
+export const RuntimeClockSchema = z
+  .object({ receivedAt: z.number(), sentAt: z.number() })
+  .strict();
 
 export type RuntimeRequestName = keyof typeof RuntimeRequestSchemas;
 export type RuntimeRequestPayload<TName extends RuntimeRequestName> = z.infer<

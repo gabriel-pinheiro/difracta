@@ -5,6 +5,7 @@ import {
   type MediaHandle,
   type MediaLive,
   type MediaVideo,
+  type MusicalTime,
   type ShaderVisual,
 } from "@difracta/render/sdk";
 
@@ -43,11 +44,15 @@ export function fakeVideo(id: string) {
   let ended = false;
   let rate = 1;
   let loop = false;
-  const playback: Omit<MediaVideo, "handle" | "position" | "duration"> & {
+  const playback: Omit<
+    MediaVideo,
+    "handle" | "position" | "duration" | "frameReady"
+  > & {
     handle: FakeHandle;
     calls: string[];
     position: number;
     duration: number;
+    frameReady: boolean;
     readonly rate: number;
     end(): void;
   } = {
@@ -55,12 +60,21 @@ export function fakeVideo(id: string) {
     calls,
     position: 0,
     duration: 0,
+    frameReady: false,
     get rate() {
       return rate;
     },
     play: () => calls.push("play"),
     pause: () => calls.push("pause"),
-    rewind: () => calls.push("rewind"),
+    rewind: () => {
+      calls.push("rewind");
+      playback.position = 0;
+    },
+    seek: (seconds) => {
+      calls.push(`seek ${seconds}`);
+      playback.position = seconds;
+      playback.frameReady = false;
+    },
     setRate: (next) => {
       if (next !== rate) calls.push(`rate ${next}`);
       rate = next;
@@ -105,8 +119,8 @@ export function shader(visual: ShaderVisual, media: MediaContext) {
     cue: (key: string) => player.cue(key),
     hide: () => player.hide(),
     dispose: () => player.dispose(),
-    frame: (values: Record<string, unknown> = {}) =>
-      player.frame(DT, values as never, 320, 180),
+    frame: (values: Record<string, unknown> = {}, musicalTime?: MusicalTime) =>
+      player.frame(DT, values as never, 320, 180, undefined, musicalTime),
   };
 }
 
@@ -131,8 +145,10 @@ export function stage(
       beats,
     ),
   );
-  const frame = (more: Record<string, unknown> = {}) =>
-    player.frame({ media: "clip", ...values, ...more });
+  const frame = (
+    more: Record<string, unknown> = {},
+    musicalTime?: MusicalTime,
+  ) => player.frame({ media: "clip", ...values, ...more }, musicalTime);
   const clip = (index = clips.length - 1) => {
     const found = clips[index];
     if (found === undefined) throw new Error("No playback was opened.");

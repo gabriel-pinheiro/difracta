@@ -32,7 +32,7 @@ describe("Video", () => {
   it("autoplays from the first frame when planned and reports frames as they arrive", () => {
     const { frame, clip } = stage();
     const first = frame();
-    expect(clip().calls).toEqual(["play", "loop true"]);
+    expect(clip().calls).toEqual(["loop true", "play"]);
     expect(first).toMatchObject({ blank: true, changed: true });
     clip().handle.version = 1;
     expect(frame()).toMatchObject({ blank: false, changed: true });
@@ -67,7 +67,7 @@ describe("Video", () => {
       blank: false,
       textures: { media: clip().handle },
     });
-    expect(clip().calls).toEqual(["play", "loop true"]);
+    expect(clip().calls).toEqual(["loop true", "play"]);
     clip().calls.length = 0;
     cue("pause"); // playing → paused, the frame held
     frame();
@@ -92,7 +92,7 @@ describe("Video", () => {
     cue("play"); // and Play opens another
     frame();
     expect(clips).toHaveLength(2);
-    expect(clip().calls).toEqual(["play", "loop true"]);
+    expect(clip().calls).toEqual(["loop true", "play"]);
   });
 
   it("lands in stopped when a playback without Loop ends, and gives it up", () => {
@@ -149,7 +149,7 @@ describe("Video", () => {
     frame();
     clip().calls.length = 0;
     frame({ speed: 2, loop: false });
-    expect(clip().calls).toEqual(["rate 2", "loop false"]);
+    expect(clip().calls).toEqual(["loop false", "rate 2"]);
   });
 
   it("pauses the element while the Layer is hidden and resumes it when shown", () => {
@@ -166,6 +166,19 @@ describe("Video", () => {
     hide(); // paused already: nothing to pause
     frame();
     expect(clip().calls).toEqual([]);
+  });
+
+  it("restarts an ordinary clip when Play arrives on its hidden Layer", () => {
+    const { frame, hide, cue, clip } = stage();
+    frame();
+    clip().position = 3;
+    clip().calls.length = 0;
+    hide();
+    cue("play");
+    expect(clip().calls).toEqual(["pause"]);
+    frame();
+    expect(clip().calls).toEqual(["pause", "rewind", "play"]);
+    expect(clip().position).toBe(0);
   });
 
   it("swaps the playback when the Media Parameter changes and disposes with the Layer", () => {
@@ -201,6 +214,6 @@ describe("Video", () => {
     player.frame({ media: "clip" });
     expect(opened).toBe(2);
     expect(clips[0]?.calls).toContain("dispose");
-    expect(clips[1]?.calls).toEqual(["play", "loop true"]);
+    expect(clips[1]?.calls).toEqual(["loop true", "play"]);
   });
 });

@@ -1,4 +1,8 @@
-import { parseMediaReference, type FileMediaType } from "@difracta/core";
+import {
+  parseMediaReference,
+  type FileMediaType,
+  type MediaBeats,
+} from "@difracta/core";
 
 import type { PackEntryView, PacksView } from "./pack-sources.ts";
 
@@ -11,6 +15,7 @@ import type { PackEntryView, PacksView } from "./pack-sources.ts";
  */
 export function fakePacks(
   entries: Readonly<Record<string, FileMediaType>>,
+  beats?: Readonly<Record<string, MediaBeats>>,
 ): PacksView {
   const packs: Record<string, Record<string, PackEntryView>> = {};
   for (const [reference, type] of Object.entries(entries)) {
@@ -20,6 +25,7 @@ export function fakePacks(
       type,
       status: "ok",
       fingerprint: `${"0".repeat(16)}-0`,
+      ...beats?.[reference],
     };
   }
   return Object.fromEntries(

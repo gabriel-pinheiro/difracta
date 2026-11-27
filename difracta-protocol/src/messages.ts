@@ -19,7 +19,7 @@ import {
  *   messages with per-path patches and a revision. A gap means resubscribe.
  *   Subscribing with `live: true`, or a list of its sections, adds the live
  *   state to the snapshot and `live` messages afterwards; an Output page
- *   asks for `["packs"]` alone.
+ *   asks for `["packs", "tempo"]`.
  * - Input: `input` messages are unacknowledged latest-wins writes to an
  *   Address; the runtime coalesces them per tick and replicates the result
  *   as ordinary deltas. A fired trigger Address goes out as an `event` to

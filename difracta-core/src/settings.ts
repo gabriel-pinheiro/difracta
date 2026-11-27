@@ -107,7 +107,7 @@ export const settings = {
        * than this shows a warning.
        */
       hardwareDecoders: 16,
-      /** How a Video synced to a tempo chases the beat Cue. */
+      /** How a Video synced to Tempo chases the Installation grid. */
       sync: {
         /** The most the rate bends to make up a distance, as a fraction of the rate. */
         maxBend: 0.1,
@@ -115,6 +115,8 @@ export const settings = {
         chaseSeconds: 0.5,
         /** A clip this close to the beat, in seconds, is on it and owes nothing. */
         lockedWithin: 0.008,
+        /** Startup may reveal a frame this far from its target, in playback seconds. */
+        joinWithinSeconds: 0.075,
         /** The bend moves in steps of this, so the rate is not set on every frame. */
         bendStep: 0.01,
         /** Synced, Speed is read as the nearest power of two between these. */
@@ -239,6 +241,12 @@ export const settings = {
     rememberedLimit: 64,
   },
   live: {
+    /** Measuring the runtime's steady clock from an Output over its live socket. */
+    clock: {
+      probeIntervalMs: 2_000,
+      maxRoundTripMs: 100,
+      sampleLifetimeMs: 15_000,
+    },
     /** How often an Output page reports telemetry. */
     telemetryIntervalMs: 1_000,
     /** An Output Session with no report for this long shows as stale. */

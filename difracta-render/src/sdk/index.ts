@@ -1,3 +1,5 @@
+export type { MusicalTime } from "./musical-time.ts";
+
 export {
   defineFilter,
   isShaderFilter,

@@ -2,6 +2,7 @@ import { sameAddressValue, type ParameterValues } from "@difracta/core";
 
 import { disposeQuietly, toError } from "./failure.ts";
 import { NO_MEDIA, type MediaContext, type Textures } from "./media.ts";
+import type { MusicalTime } from "./musical-time.ts";
 import { resolveParameters } from "./parameters.ts";
 import { pathTracker, type PathShapes } from "./path.ts";
 import { createRandom } from "./random.ts";
@@ -27,6 +28,7 @@ export interface ShaderPlayer {
     width: number,
     height: number,
     paths?: PathShapes,
+    musicalTime?: MusicalTime,
   ): ShaderFrameResult;
   cue(key: string): void;
   /** The Layer is at opacity zero: no frames until it shows again, which the next `frame` says. */
@@ -86,7 +88,7 @@ export function createShaderPlayer(
     return { blank: true, changed, uniforms, textures, resolution, failure };
   };
   return {
-    frame(dt, values, frameWidth, frameHeight, shapes = {}) {
+    frame(dt, values, frameWidth, frameHeight, shapes = {}, musicalTime) {
       if (failure !== undefined)
         return {
           blank: true,
@@ -129,6 +131,7 @@ export function createShaderPlayer(
         const report =
           current.update({
             dt: Math.min(MAX_FRAME_SECONDS, Math.max(0, dt)),
+            musicalTime,
             params,
             paths,
             width: frameWidth,

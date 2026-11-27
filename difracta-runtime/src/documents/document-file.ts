@@ -15,7 +15,10 @@ import {
 import path from "node:path";
 import { z } from "zod";
 
-import { sharesFromMedia } from "./document-upgrade.ts";
+import {
+  sharesFromMedia,
+  withoutRetiredVideoControls,
+} from "./document-upgrade.ts";
 
 /**
  * The `.difracta` file: one Installation, versioned JSON with sorted keys so
@@ -121,7 +124,7 @@ export function parseDocumentFile(text: string): ParsedDocumentFile {
   }
   return {
     ok: true,
-    document: {
+    document: withoutRetiredVideoControls({
       installation: parsed.data.installation as Document["installation"],
       outputs: parsed.data.outputs as Document["outputs"],
       surfaces: parsed.data.surfaces as Document["surfaces"],
@@ -142,7 +145,7 @@ export function parseDocumentFile(text: string): ParsedDocumentFile {
       macros: parsed.data.macros as Document["macros"],
       repeats: parsed.data.repeats as Document["repeats"],
       operational: defaultOperational,
-    },
+    }),
   };
 }
 

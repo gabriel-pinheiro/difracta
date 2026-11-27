@@ -36,15 +36,33 @@ it("publishes live Tempo at send time after writes, Tap, Resync and each bar", a
   socket.receive({
     type: "hello",
     protocolVersion: PROTOCOL_VERSION,
-    client: { kind: "studio" },
+    client: { kind: "output" },
   });
   socket.receive({ type: "subscribe", documentId: session.id, live: true });
   expect(
     socket.sent.find((message) => message.type === "snapshot"),
   ).toMatchObject({
     live: {
-      tempo: { bpm: 128, nextBeatInMs: 468.75, nextCount: 2, nextBeatIndex: 1 },
+      tempo: {
+        bpm: 128,
+        nextBeatInMs: 468.75,
+        nextBeatAtMs: 468.75,
+        nextCount: 2,
+        nextBeatIndex: 1,
+      },
     },
+  });
+  socket.receive({
+    type: "request",
+    requestId: "clock",
+    name: "tempo.clock",
+    payload: {},
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(socket.sent).toContainEqual({
+    type: "reply",
+    requestId: "clock",
+    outcome: { ok: true, result: { receivedAt: 0, sentAt: 0 } },
   });
   const packsOnly = new FakeSocket();
   live.accept(packsOnly as unknown as WebSocket, "127.0.0.1");
@@ -63,6 +81,17 @@ it("publishes live Tempo at send time after writes, Tap, Resync and each bar", a
   ).toMatchObject({
     live: { tempo: null },
   });
+  const studio = new FakeSocket();
+  live.accept(studio as unknown as WebSocket, "127.0.0.1");
+  studio.receive({
+    type: "hello",
+    protocolVersion: PROTOCOL_VERSION,
+    client: { kind: "studio" },
+  });
+  studio.receive({ type: "subscribe", documentId: session.id, live: true });
+  const studioSnapshot = studio.sent.find(({ type }) => type === "snapshot");
+  expect(studioSnapshot).toMatchObject({ live: { tempo: { bpm: 128 } } });
+  expect(studioSnapshot).not.toHaveProperty("live.tempo.nextBeatAtMs");
   const samples = (client = socket) =>
     client.sent.flatMap((message) =>
       message.type === "live"
@@ -81,6 +110,15 @@ it("publishes live Tempo at send time after writes, Tap, Resync and each bar", a
   );
   vi.advanceTimersByTime(10);
   expect(samples()).toEqual([
+    {
+      bpm: 120,
+      nextBeatInMs: 500,
+      nextBeatAtMs: 500,
+      nextCount: 2,
+      nextBeatIndex: 1,
+    },
+  ]);
+  expect(samples(studio)).toEqual([
     { bpm: 120, nextBeatInMs: 500, nextCount: 2, nextBeatIndex: 1 },
   ]);
   vi.advanceTimersByTime(1_989);
@@ -94,6 +132,7 @@ it("publishes live Tempo at send time after writes, Tap, Resync and each bar", a
     nextBeatInMs: 499,
     nextCount: 2,
     nextBeatIndex: 5,
+    nextBeatAtMs: 2_500,
   });
 
   vi.advanceTimersByTime(749);
@@ -104,6 +143,7 @@ it("publishes live Tempo at send time after writes, Tap, Resync and each bar", a
     nextBeatInMs: 500,
     nextCount: 4,
     nextBeatIndex: 7,
+    nextBeatAtMs: 3_250,
   });
   vi.advanceTimersByTime(599);
   const revision = session.revision;
@@ -117,6 +157,7 @@ it("publishes live Tempo at send time after writes, Tap, Resync and each bar", a
     nextBeatInMs: 500,
     nextCount: 2,
     nextBeatIndex: 1,
+    nextBeatAtMs: 3_850,
   });
   expect(samples()).toHaveLength(4);
   expect(samples(packsOnly)).toEqual([]);
@@ -157,6 +198,7 @@ it("saves performance BPM, marks dirty without undo, and resets phase on open", 
       nextBeatInMs: 500,
       nextCount: 2,
       nextBeatIndex: 1,
+      nextBeatAtMs: 1_000,
     });
     expect(store.currentSession()?.document.installation.tempo).toEqual({
       bpm: 120,

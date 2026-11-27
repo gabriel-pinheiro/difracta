@@ -10,6 +10,7 @@ import { reportIssue, type RenderIssue } from "./issues.ts";
 import type { LayerDraw } from "./plan.ts";
 import type { MediaContext, MediaHandle, Textures } from "./sdk/media.ts";
 import { resolveParameters } from "./sdk/parameters.ts";
+import type { MusicalTime } from "./sdk/musical-time.ts";
 import { createVisualPlayer, type VisualPlayer } from "./sdk/player.ts";
 import { createShaderPlayer, type ShaderPlayer } from "./sdk/shader-player.ts";
 import { NO_TEXT, type TextContext } from "./sdk/text.ts";
@@ -150,6 +151,7 @@ export class LayerPlayers {
     dt: number,
     outputWidth: number,
     outputHeight: number,
+    musicalTime?: MusicalTime,
   ): StepReport {
     const frames: LayerFrame[] = [];
     const issues: RenderIssue[] = [];
@@ -196,6 +198,7 @@ export class LayerPlayers {
           dt,
           draw.layer.parameters,
           draw.paths,
+          musicalTime,
         );
         if (result.failure !== undefined)
           this.#fail(entry, draw, result.failure, issues);
@@ -231,6 +234,7 @@ export class LayerPlayers {
           width,
           height,
           draw.paths,
+          musicalTime,
         );
         if (result.changed) changed = true;
         entry.textures = result.textures;

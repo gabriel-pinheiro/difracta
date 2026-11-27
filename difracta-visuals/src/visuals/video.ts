@@ -7,31 +7,15 @@ import {
 
 import { MEDIA_FIT_FRAGMENT, MEDIA_FIT_PARAMETERS } from "./media-fit.ts";
 import {
+  alignedPosition,
+  chaseRate,
   clampRate,
-  createChase,
-  owedAt,
+  retryJoin,
   syncClip,
-  type SyncedClip,
 } from "./video-sync.ts";
 
-/**
- * Transport: `play` from stopped starts at the first frame, from paused
- * resumes, from playing restarts; `pause` holds the frame; `stop` returns
- * to the first frame; a playback ending without Loop lands in stopped. The
- * element's clock is the browser's, the one exception to "integrate, never
- * sample": the Visual only steers it, and reports a change when a frame
- * was presented. A playback, and the decoder behind it, is held only
- * while playing or paused: stopped, the Layer shows the entry's shared
- * first frame or nothing, unless Keep Warm holds the playback for the next
- * Play. A hidden Layer pauses the element and showing resumes it, so a
- * faded-out video does not decode for nothing. When the entry's file
- * changes under the same reference (another fingerprint), the Output
- * reloads it under a new handle and the Visual opens a fresh playback of
- * it, playing on if it was. With Sync to Tempo on and an entry that has
- * beats, the rate is the tempo's and a beat Cue bends it toward the beat
- * (`video-sync.ts`).
- */
 type Transport = "stopped" | "paused" | "playing";
+type Start = "new" | "restart" | "replay" | "show" | "resume" | "seek";
 
 export const video = defineShaderVisual({
   id: "video",
@@ -40,7 +24,7 @@ export const video = defineShaderVisual({
     "A video from a Pack over the Target, with Play, Pause and Stop Cues, looping, speed, a tint and a tempo to follow.",
   recommended: true,
   notes:
-    "Plays one video entry of a Pack on the Target, named by its Media reference `<pack>/<entry>`, which the Library picks for the Video Parameter, muted, with the same Fit choices as Image: Cover, the default, keeps its shape and crops, Contain keeps its shape and leaves the rest clear, Stretch maps it corner to corner. Autoplay starts it the moment the Layer is planned (a Scene played, the Layer enabled); off, it waits stopped on its first frame for the Play Cue. Play from stopped starts at the beginning, from paused resumes, and while playing restarts, so a Macro that fires Play on the downbeat re-syncs it; Pause holds the frame; Stop returns to the first frame, and with Hide on Stop the Layer goes dark until the next Play, so a clip can be a one-shot hit. Loop off ends in stopped the same way. Speed is the playback rate, 1/16 to 16 times, live. Sync to Tempo makes a clip with a pulse follow a song: it needs an entry with Beats, which the Bundled Pack's loops and risers have and any entry gets in its Inspector, selected from the Library while browsing its Pack, or with `difracta media beats <pack>/<entry> <beats>`, and then plays the clip at Tempo, in BPM, whatever its own tempo is. Link Tempo to a Number Controller with anchors 0 and 300 and send it the metronome's BPM over 300. Tempo alone matches the speed and leaves the pulse wherever it falls; the Beat Cue puts it on the beat: fire it from a Macro on every beat of the metronome and the clip speeds up or slows down by a tenth at most until its nearest beat is on yours, within a few beats and without a jump, then holds the tempo. While synced, Speed is read as the nearest of ×¼, ×½, ×1, ×2 and ×4, for half-time and double-time, since the pulse stays on the beat at no other speed. A clip far from its own tempo stutters, 30 frames a second stretched to a song at half its tempo, so prefer the Speed that keeps the rate near 1. An entry without Beats ignores Sync to Tempo and plays at Speed; Beats edited while the clip plays take effect at once. Play restarts from the first frame as always and the Beat Cues pull it in again; every Layer chases on its own, so a Layer enabled by a held pad starts at the tempo but needs a few beats to find the phase. A white-on-black clip in Additive blend mode needs no keying: black adds nothing and the Tint paints the rest; link Tint to a Color Controller for the palette. Resolution says which file plays. A video has its original and proxies, smaller copies the runtime bakes the first time a size is played; Auto, the default, takes on each Output the size the Target has there, so a clip on a wall a third of a 1080p frame plays 720 or 1080 rows and the same Layer on a 4K Output plays 4K, and an original heavier than a decoder keeps up with (a 4K camera file at 100 Mbit/s) is replaced by a proxy of its own size. Several Layers on one entry play the largest any of them asks. While a size bakes the Layer plays the nearest one there is, smaller first, and restarts once when its file arrives; the Pack reads Preparing meanwhile, and `difracta media prepare <pack>/<entry> <height>` bakes one ahead of a show. Pick a size by hand to go under Auto on a soft background that does not need its pixels, and Original only when the file itself must reach the Output, since four heavy 4K originals at once stall a laptop's decoder and each holds several hundred megabytes. Studio's Preview always plays the smallest proxy. Each Output plays its own copy of the file, so two Outputs may drift by a frame or two, and every Layer playing the clip decodes it separately. Costs a decode and one texture upload per video frame while playing, nothing while paused, stopped or faded out (a Layer at opacity zero pauses it). A stopped Layer holds no video player: Play takes the one the Output keeps ready for each entry in use, so it starts at once, and a Layer that fires Play while another just took that clip's player opens its own, a frame or two later. Keep Warm makes the Layer hold its own player while stopped, for a Play that is always immediate, at the price of one more video player held, so leave it off except on the few hits that re-trigger fast on a clip other Layers play too. Hardware decoding goes to a limited number of players playing at the same moment (16 on Chromium on Linux) and the ones past it decode on the CPU, which the Output card shows as a warning, so keep the Layers playing at once under that. Stack Filters over it for treatment and Blink or Strobe in Additive above it for hits. An entry whose Pack is missing on this runtime, or whose file is gone, leaves the Layer blank until it is back.",
+    "Plays one video entry of a Pack on the Target, named by its Media reference `<pack>/<entry>`, which the Library picks for the Video Parameter, muted, with the same Fit choices as Image: Cover, the default, keeps its shape and crops, Contain keeps its shape and leaves the rest clear, Stretch maps it corner to corner. Autoplay starts it the moment the Layer is planned (a Scene played, the Layer enabled); off, it waits stopped on its first frame for the Play Cue. Play from stopped starts the clip, Pause holds its frame and Play resumes it, and Stop returns it to the first frame. Hide on Stop clears the Layer until Play. Loop off stops the same way at the end. Speed is the playback rate, 1/16 to 16 times, live. On Outputs, Sync to Tempo follows the Installation's BPM when the entry has Beats. Set Beats and First Beat in the Pack entry's Inspector or with `difracta media beats`. Speed then snaps to ×¼, ×½, ×1, ×2 or ×4. A loop joins the Installation's full quarter-note grid when it starts or comes back from opacity zero. Its First Beat lands at grid index zero, which Resync resets. Delay Compensation looks ahead when positive and behind when negative. The Layer waits for a decoded frame at its starting position, then steers playback by up to 10% in either direction as the grid or Speed changes. Play on a running synced loop keeps it playing, and Play after Pause holds its place as it resumes and chases the grid. With Loop off, Play starts from the beginning at the BPM-matched rate and an already playing clip restarts. With Sync off, or when the entry has no Beats, playback uses ordinary Speed and Play restarts a running clip. Studio Preview uses ordinary Speed. A white-on-black clip in Additive blend mode needs no keying: black adds nothing and the Tint paints the rest; link Tint to a Color Controller for the palette. Resolution says which file plays. A video has its original and proxies, smaller copies the runtime bakes the first time a size is played; Auto, the default, takes on each Output the size the Target has there, so a clip on a wall a third of a 1080p frame plays 720 or 1080 rows and the same Layer on a 4K Output plays 4K, and an original heavier than a decoder keeps up with (a 4K camera file at 100 Mbit/s) is replaced by a proxy of its own size. Several Layers on one entry play the largest any of them asks. While a size bakes the Layer plays the nearest one there is, smaller first, and restarts once when its file arrives; the Pack reads Preparing meanwhile, and `difracta media prepare <pack>/<entry> <height>` bakes one ahead of a show. Pick a size by hand to go under Auto on a soft background that does not need its pixels, and Original only when the file itself must reach the Output, since four heavy 4K originals at once stall a laptop's decoder and each holds several hundred megabytes. Studio's Preview always plays the smallest proxy. Each Output plays its own copy of the file, so two Outputs may drift by a frame or two, and every Layer playing the clip decodes it separately. Costs a decode and one texture upload per video frame while playing, nothing while paused, stopped or faded out (a Layer at opacity zero pauses it). A stopped Layer holds no video player: Play takes the one the Output keeps ready for each entry in use, or opens its own when another Layer took that clip's player. Keep Warm makes the Layer hold its own player while stopped, to avoid opening it again on Play, at the price of one more video player held, so leave it off except on the few hits that re-trigger fast on a clip other Layers play too. Hardware decoding goes to a limited number of players playing at the same moment (16 on Chromium on Linux) and the ones past it decode on the CPU, which the Output card shows as a warning, so keep the Layers playing at once under that. Stack Filters over it for treatment and Blink or Strobe in Additive above it for hits. An entry whose Pack is missing on this runtime, or whose file is gone, leaves the Layer blank until it is back.",
   parameters: {
     media: {
       kind: "media",
@@ -87,25 +71,14 @@ export const video = defineShaderVisual({
       label: "Sync to Tempo",
       default: false,
       description:
-        "Play at Tempo instead of the clip's own and chase the Beat Cue; needs an entry with Beats. Speed then multiplies in powers of two.",
-    },
-    tempo: {
-      kind: "number",
-      label: "Tempo",
-      default: 120,
-      min: 0,
-      max: 300,
-      step: 0.01,
-      unit: "BPM",
-      description:
-        "The song's tempo, which the clip follows while Sync to Tempo is on. From 0 so a Link with anchors 0 and 300 takes the tempo over 300; near 0 the clip crawls at the slowest rate a video plays.",
+        "Follow the Installation's Tempo on Outputs; needs an entry with Beats. Loops follow the grid and Speed snaps to powers of two.",
     },
     keepWarm: {
       kind: "boolean",
       label: "Keep Warm",
       default: false,
       description:
-        "Hold a video player while stopped, so Play is always immediate; costs one more video decoder held. Off, a stopped Layer holds none and Play takes the one kept ready for the entry.",
+        "Hold a video player while stopped so Play can reuse it; costs one more video decoder held. Off, a stopped Layer holds none and Play takes the one kept ready for the entry.",
     },
     hideOnStop: {
       kind: "boolean",
@@ -119,12 +92,6 @@ export const video = defineShaderVisual({
     { key: "play", label: "Play" },
     { key: "pause", label: "Pause" },
     { key: "stop", label: "Stop" },
-    {
-      key: "beat",
-      label: "Beat",
-      description:
-        "A beat of the song is now: with Sync to Tempo on, the clip bends its rate until its nearest beat falls on it.",
-    },
   ],
   fragment: MEDIA_FIT_FRAGMENT,
   create({ media }) {
@@ -133,38 +100,34 @@ export const video = defineShaderVisual({
     // The entry's shared handle, its first frame: a new one means its file changed.
     let loaded: MediaHandle | undefined;
     let transport: Transport = "stopped";
-    let hidden = false;
     let keepWarm = false;
     let seen = -1;
     let lastHandle: MediaHandle | undefined;
     let lastTransport: Transport | undefined;
-    // How the clip follows the tempo, as of the last update; undefined while it does not.
-    let synced: SyncedClip | undefined;
-    const chase = createChase();
+    let start: Start | undefined;
+    let seekSeconds = 0;
+
     const close = (): void => {
       playback?.dispose();
       playback = undefined;
-    };
-    const beat = (): void => {
-      if (playback === undefined || synced === undefined) return;
-      if (transport !== "playing" || hidden) return;
-      chase.measure(owedAt(playback.position, synced));
+      start = undefined;
     };
     const play = (): void => {
-      // A playback just opened is on its first frame already.
-      const opened = playback === undefined;
-      if (opened && id !== undefined && id !== "") playback = media.video(id);
-      if (playback === undefined) return;
-      if (!opened && transport !== "paused") {
-        playback.rewind();
-        chase.reset();
-      }
+      if (playback === undefined && id !== undefined && id !== "") {
+        playback = media.video(id);
+        if (playback === undefined) return;
+        start = "new";
+      } else if (playback === undefined) return;
+      else if (transport === "paused")
+        start = start === "seek" ? "seek" : "resume";
+      else if (transport === "stopped" || start === "show") start = "restart";
+      else start ??= "replay";
       transport = "playing";
-      if (!hidden) playback.play();
     };
     const pause = (): void => {
       if (playback === undefined || transport !== "playing") return;
       playback.pause();
+      if (start !== "seek") start = undefined;
       transport = "paused";
     };
     const stop = (): void => {
@@ -173,6 +136,7 @@ export const video = defineShaderVisual({
         if (keepWarm) playback.rewind();
         else close();
       }
+      start = undefined;
       transport = "stopped";
     };
     const retarget = (next: string, autoplay: boolean): void => {
@@ -188,17 +152,14 @@ export const video = defineShaderVisual({
         if (key === "play") play();
         else if (key === "pause") pause();
         else if (key === "stop") stop();
-        else if (key === "beat") beat();
       },
       hidden() {
-        hidden = true;
-        if (transport === "playing") playback?.pause();
+        if (transport !== "playing") return;
+        playback?.pause();
+        if (start === "replay") start = "restart";
+        else if (start !== "new" && start !== "restart") start = "show";
       },
-      shown() {
-        hidden = false;
-        if (transport === "playing") playback?.play();
-      },
-      update({ params, changed, dt }) {
+      update({ params, changed, musicalTime, dt }) {
         keepWarm = params.keepWarm;
         if (params.media !== id) retarget(params.media, params.autoplay);
         else if (id !== "" && media.get(id) !== loaded)
@@ -209,22 +170,65 @@ export const video = defineShaderVisual({
           else close();
         }
         const beats =
-          params.sync && playback !== undefined && id !== undefined
-            ? media.beats(id)
+          params.sync && id !== undefined ? media.beats(id) : undefined;
+        const followsTempo = beats !== undefined && musicalTime !== undefined;
+        const followsGrid = followsTempo && params.loop;
+        const synced =
+          followsTempo && playback !== undefined
+            ? syncClip(beats, playback.duration, musicalTime.bpm, params.speed)
             : undefined;
-        synced =
-          beats === undefined || playback === undefined
-            ? undefined
-            : syncClip(beats, playback.duration, params.tempo, params.speed);
-        if (synced === undefined || transport !== "playing") chase.reset();
+        const beat = musicalTime?.beat;
+        const target =
+          followsGrid && synced !== undefined && beat != null
+            ? alignedPosition(beat, synced)
+            : undefined;
+        if (transport === "playing" && start === undefined && playback?.ended)
+          stop();
         if (playback !== undefined) {
-          playback.setRate(
+          playback.setLoop(params.loop);
+          const rate =
             synced === undefined
               ? params.speed
-              : clampRate(synced.rate * (1 + chase.advance(dt, synced.rate))),
-          );
-          playback.setLoop(params.loop);
-          if (transport === "playing" && playback.ended) stop();
+              : transport === "playing" && target !== undefined
+                ? chaseRate(playback.position, target, synced)
+                : clampRate(synced.rate);
+          playback.setRate(rate);
+          if (start !== undefined) {
+            if (start === "seek") {
+              seekSeconds += dt;
+              if (
+                playback.frameReady &&
+                (transport === "paused" || !followsGrid || target !== undefined)
+              ) {
+                const retry =
+                  transport === "playing" &&
+                  target !== undefined &&
+                  synced !== undefined
+                    ? retryJoin(playback.position, target, synced, seekSeconds)
+                    : undefined;
+                if (retry !== undefined) {
+                  playback.seek(retry);
+                  seekSeconds = 0;
+                } else {
+                  start = undefined;
+                  if (transport === "playing") playback.play();
+                }
+              }
+            } else if (start === "replay" && followsGrid) {
+              start = undefined;
+            } else if (
+              start === "resume" ||
+              (!followsGrid && (!followsTempo || synced !== undefined))
+            ) {
+              if (start === "restart" || start === "replay") playback.rewind();
+              start = undefined;
+              playback.play();
+            } else if (target !== undefined) {
+              playback.seek(target);
+              start = "seek";
+              seekSeconds = 0;
+            }
+          }
         }
         const handle = playback?.handle ?? loaded;
         if (handle === undefined) return { changed, blank: true, textures: {} };
@@ -239,6 +243,7 @@ export const video = defineShaderVisual({
           changed: changed || fresh,
           blank:
             handle.image === null ||
+            start !== undefined ||
             (transport === "stopped" && params.hideOnStop),
           textures: { media: handle },
         };

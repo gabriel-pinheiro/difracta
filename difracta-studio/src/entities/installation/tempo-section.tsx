@@ -65,8 +65,9 @@ export function TempoSection({ view }: { readonly view: DocumentView }) {
         }
       />
       <p className="text-[0.6875rem]/relaxed text-muted-foreground">
-        Fires tempo events this much early so they land on the beat. Set it to
-        how late the room sees the projection.
+        Moves Repeat events and synced Video loops ahead for positive values and
+        behind for negative values. Set it to how late the room sees the
+        projection.
       </p>
     </InspectorSection>
   );

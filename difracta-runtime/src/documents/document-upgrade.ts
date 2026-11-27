@@ -34,3 +34,38 @@ export function sharesFromMedia(
   }
   return shares;
 }
+
+/** Retire Video's external tempo controls while keeping the remaining show wiring. */
+export function withoutRetiredVideoControls(document: Document): Document {
+  const { layers, links, macros } = document;
+  const retired = new Set<string>();
+  const updatedLayers = { ...layers };
+  for (const [id, layer] of Object.entries(layers)) {
+    if (layer.kind !== "visual" || layer.visual !== "video") continue;
+    retired.add(`layer/${id}/param/tempo`);
+    retired.add(`layer/${id}/cue/beat`);
+    if (Object.hasOwn(layer.parameters, "tempo")) {
+      const { tempo: _tempo, ...parameters } = layer.parameters;
+      updatedLayers[id] = { ...layer, parameters };
+    }
+  }
+  if (retired.size === 0) return document;
+  const updatedLinks = Object.fromEntries(
+    Object.entries(links).filter(([, link]) => !retired.has(link.address)),
+  );
+  const updatedMacros = { ...macros };
+  for (const [id, macro] of Object.entries(macros)) {
+    if (macro.kind !== "macro") continue;
+    const actions = macro.actions.filter(
+      ({ address }) => !retired.has(address),
+    );
+    if (actions.length !== macro.actions.length)
+      updatedMacros[id] = { ...macro, actions };
+  }
+  return {
+    ...document,
+    layers: updatedLayers,
+    links: updatedLinks,
+    macros: updatedMacros,
+  };
+}

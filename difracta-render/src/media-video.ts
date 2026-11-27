@@ -116,6 +116,17 @@ export function createMediaVideo(
     rewind() {
       if (alive) element.currentTime = 0;
     },
+    seek(seconds) {
+      if (alive) element.currentTime = seconds;
+    },
+    get frameReady() {
+      return (
+        alive &&
+        !element.seeking &&
+        element.readyState >= HAVE_CURRENT_DATA &&
+        frames.version() > 0
+      );
+    },
     setRate(rate) {
       if (alive && element.playbackRate !== rate) element.playbackRate = rate;
     },

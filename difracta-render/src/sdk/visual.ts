@@ -5,6 +5,7 @@ import type {
 } from "@difracta/core";
 
 import type { MediaContext } from "./media.ts";
+import type { MusicalTime } from "./musical-time.ts";
 import type { ParameterValuesOf } from "./parameters.ts";
 import type { PathGeometry } from "./path.ts";
 import type { Random } from "./random.ts";
@@ -49,6 +50,7 @@ export interface VisualFrame<
 > {
   /** Seconds since the previous update, clamped to `MAX_FRAME_SECONDS`. */
   readonly dt: number;
+  readonly musicalTime?: MusicalTime | undefined;
   readonly params: ParameterValuesOf<S>;
   readonly paths: PathsOf<P>;
   readonly width: number;

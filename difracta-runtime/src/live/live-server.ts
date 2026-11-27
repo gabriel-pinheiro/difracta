@@ -103,6 +103,11 @@ export class LiveServer {
       ...catalogRequests(options.catalog),
       ...this.#displayRequests.handlers(),
       ...packRequests(options.packs, options.store, options.log),
+      "tempo.clock": () => {
+        const now = options.tempo?.now ?? (() => performance.now());
+        const receivedAt = now();
+        return { ok: true, result: { receivedAt, sentAt: now() } };
+      },
       "shares.stop": ({ mediaId }) => this.#shares.stop(mediaId),
     });
     const fanOutLive = (patches: readonly Patch[]): void =>
@@ -139,14 +144,14 @@ export class LiveServer {
   }
 
   /** The whole live state, for a snapshot. */
-  #liveState(): LiveState {
+  #liveState(session: ClientSession): LiveState {
     return {
       osc: this.#options.osc?.state() ?? EMPTY_LIVE_STATE.osc,
       ...this.#presence.state(),
       ...this.#hosts.state(),
       packs: this.#options.packs?.state() ?? EMPTY_LIVE_STATE.packs,
       shares: this.#shares.state(),
-      tempo: this.#options.tempo?.live() ?? null,
+      tempo: session.sampleTempo(),
     };
   }
 
@@ -166,7 +171,7 @@ export class LiveServer {
       socket,
       documentsModeFor(this.#options.documents, remoteAddress),
       () => this.#attached.id,
-      () => this.#options.tempo?.live() ?? null,
+      (includeTimestamp) => this.#options.tempo?.live(includeTimestamp) ?? null,
     );
     this.#sessions.add(session);
     socket.on("message", (raw) => {
@@ -339,7 +344,7 @@ export class LiveServer {
       document: documentSession.document,
       ...(live === false
         ? {}
-        : { live: liveStateFor(this.#liveState(), live) }),
+        : { live: liveStateFor(this.#liveState(session), live) }),
     });
   }
 

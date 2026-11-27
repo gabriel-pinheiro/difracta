@@ -1,16 +1,20 @@
 import type { DifractaClient, DocumentView } from "@difracta/client";
-import { parseMediaReference, settings } from "@difracta/core";
+import { parseMediaReference, settings, type Document } from "@difracta/core";
 import {
   MAX_TELEMETRY_ISSUES,
+  RuntimeClockSchema,
   type DocumentSummary,
   type OutputTelemetry,
+  type TempoLive,
 } from "@difracta/protocol";
+import type { MusicalTime } from "@difracta/render";
 
 import { FrameCanvas } from "./frame-canvas.ts";
+import { OutputClock } from "./output-clock.ts";
 import { chooseOutput } from "./output-choice.ts";
 
-/** Where the loaded Packs sit in the view: the one section of the live state this page asks for. */
 const PACKS_PATH = ["live", "packs"];
+const TEMPO_PATH = ["live", "tempo"];
 
 interface OutputPageOptions {
   readonly client: DifractaClient;
@@ -27,9 +31,7 @@ interface OutputPageOptions {
 /**
  * One Output: waits for the runtime's open Installation to contain the
  * Output its `?output=` id or name picks, subscribes to the document with
- * the `packs` section of the live state and nothing else of it (the Packs
- * say which entries the Layers can load, and an edit to an entry's beats
- * reaches a playing clip through them), attaches as an Output Session and
+ * the Packs and Tempo live sections, attaches as an Output Session and
  * drives the frame. Without
  * an id it lists every Output of the Installation so a display can be paired
  * by clicking, and it lists them under the message too when the value names
@@ -47,22 +49,31 @@ export class OutputPage {
   #outputId: string | undefined;
   #unsubscribeView: (() => void) | undefined;
   #telemetryTimer: number | undefined;
+  readonly #clock = new OutputClock();
+  #tempo: TempoLive | null = null;
+  #clockTimer: number | undefined;
+  #clockGeneration = 0;
+  #clockProbing = false;
 
   constructor(options: OutputPageOptions) {
     this.#options = options;
-    this.#frame = new FrameCanvas(options.canvas, {
-      mediaUrl: options.mediaUrl,
-      fontUrl: options.fontUrl,
-      shares: options.client.viewing,
-      prepare: (reference, height) => {
-        const entry = parseMediaReference(reference);
-        if (entry === undefined) return;
-        // A bake refused or failed leaves the Layer on the file it plays.
-        options.client
-          .request("media.prepare", { ...entry, height })
-          .catch(() => undefined);
+    this.#frame = new FrameCanvas(
+      options.canvas,
+      {
+        mediaUrl: options.mediaUrl,
+        fontUrl: options.fontUrl,
+        shares: options.client.viewing,
+        prepare: (reference, height) => {
+          const entry = parseMediaReference(reference);
+          if (entry === undefined) return;
+          // A bake refused or failed leaves the Layer on the file it plays.
+          options.client
+            .request("media.prepare", { ...entry, height })
+            .catch(() => undefined);
+        },
       },
-    });
+      (now, tempo) => this.#musicalTime(now, tempo),
+    );
     options.client.phase.subscribe(() => this.#refresh());
     options.client.document.subscribe(() => this.#refresh());
     this.#refresh();
@@ -126,11 +137,16 @@ export class OutputPage {
     this.#outputId = outputId;
     if (this.#view?.documentId !== summary.id) {
       this.#detach();
-      const view = client.openDocument(summary.id, { live: ["packs"] });
+      const view = client.openDocument(summary.id, {
+        live: ["packs", "tempo"],
+      });
       this.#view = view;
       const packs = (): void => {
         this.#frame.setPacks(view.valueAt(PACKS_PATH) ?? {});
       };
+      const unsubscribeTempo = view.subscribePath(TEMPO_PATH, () => {
+        this.#tempo = view.valueAt<TempoLive | null>(TEMPO_PATH) ?? null;
+      });
       const unsubscribePacks = view.subscribePath(PACKS_PATH, packs);
       const unsubscribeRender = view.subscribePath([], () => this.#render());
       const unsubscribeEvents = view.subscribeEvents((address) => {
@@ -140,6 +156,7 @@ export class OutputPage {
       });
       this.#unsubscribeView = () => {
         unsubscribePacks();
+        unsubscribeTempo();
         unsubscribeRender();
         unsubscribeEvents();
       };
@@ -149,10 +166,51 @@ export class OutputPage {
     client.attach(outputId);
     this.#options.overlay.hidden = true;
     this.#frame.start();
+    if (this.#clockTimer === undefined) {
+      this.#clockTimer = window.setInterval(
+        () => void this.#probeClock(),
+        settings.live.clock.probeIntervalMs,
+      );
+      void this.#probeClock();
+    }
     this.#telemetryTimer ??= window.setInterval(
       () => this.#report(),
       settings.live.telemetryIntervalMs,
     );
+  }
+
+  async #probeClock(): Promise<void> {
+    if (this.#clockProbing) return;
+    this.#clockProbing = true;
+    const generation = this.#clockGeneration;
+    const sent = performance.now();
+    const result = await this.#options.client
+      .request("tempo.clock", {})
+      .catch(() => undefined);
+    const received = performance.now();
+    if (generation !== this.#clockGeneration) return;
+    this.#clockProbing = false;
+    const sample = RuntimeClockSchema.safeParse(result);
+    if (sample.success)
+      this.#clock.record(
+        sent,
+        received,
+        sample.data.receivedAt,
+        sample.data.sentAt,
+      );
+  }
+
+  #musicalTime(
+    now: number,
+    tempo: Document["installation"]["tempo"],
+  ): MusicalTime | undefined {
+    const grid = this.#tempo;
+    if (grid === null) return { bpm: tempo.bpm, beat: null };
+    if (grid.nextBeatAtMs === undefined) return undefined;
+    return {
+      bpm: grid.bpm,
+      beat: this.#clock.beatAt(now, grid, tempo.compensationMs),
+    };
   }
 
   #render(): void {
@@ -194,12 +252,19 @@ export class OutputPage {
   /** Stops drawing and reporting; keeps the subscription for a quick resume. */
   #pause(): void {
     this.#frame.stop();
+    this.#clockGeneration += 1;
+    this.#clockProbing = false;
+    this.#clock.reset();
+    this.#tempo = null;
+    window.clearInterval(this.#clockTimer);
+    this.#clockTimer = undefined;
     if (this.#telemetryTimer !== undefined)
       window.clearInterval(this.#telemetryTimer);
     this.#telemetryTimer = undefined;
   }
 
   #detach(): void {
+    this.#tempo = null;
     this.#options.client.attach(null);
     this.#unsubscribeView?.();
     this.#unsubscribeView = undefined;

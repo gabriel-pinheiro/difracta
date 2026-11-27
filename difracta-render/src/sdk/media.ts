@@ -51,6 +51,10 @@ export interface MediaVideo {
   pause(): void;
   /** Returns to the first frame without changing whether it plays. */
   rewind(): void;
+  /** Seeks to a position in seconds; the new frame may take time to decode. */
+  seek(seconds: number): void;
+  /** Whether a frame at the current position can be shown after a seek. */
+  readonly frameReady: boolean;
   /** The `playbackRate`. */
   setRate(rate: number): void;
   /** Where the playback is, in seconds of the clip. */
